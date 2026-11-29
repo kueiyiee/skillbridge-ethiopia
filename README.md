@@ -97,3 +97,20 @@ The repository includes a cPanel Node.js/CloudLinux Passenger packaging path (`d
 The former cPanel PostgreSQL database has not been migrated to MySQL. Obtain a new MySQL endpoint and least-privilege user from the hosting provider. Preserve and back up the PostgreSQL database until a separate export, transformation, import, and verification has been completed. Never point MySQL migrations at the PostgreSQL database or run destructive commands against production.
 
 Live MySQL connectivity, migration execution, and data migration are not verified until a MySQL target is configured and tested.
+
+
+## Runtime boundaries and dashboards
+
+The production application is the **root Vite/React application**. Its runtime entry points are the root `index.html`, `vite.config.ts`, and `src/` directory. The Express API and feature modules live under `backend/src/`.
+
+The `frontend/` directory is an **architecture blueprint only**. It is not a second frontend, is not included in the production build, and must not receive active product implementation by copying or relocating the root application. Its scaffolded E2E files are placeholders and do not count as executable tests or CI coverage. See [the frontend boundary note](frontend/README.md) and [the architecture specification](docs/architecture.md).
+
+There are exactly **three primary role dashboards** in the active router:
+
+| Role | Route | Active implementation |
+|---|---|---|
+| Job Seeker | `/dashboard/seeker` | `src/features/candidates/pages/JobSeekerDashboard.tsx` |
+| Employer | `/dashboard/employer` | `src/features/employers/pages/EmployerDashboard.tsx` |
+| Administrator | `/admin` | `src/features/admin/pages/AdminDashboard.tsx` |
+
+Dashboard tabs and sections are views within these three dashboards, not separate dashboards. Preserve the current role boundaries and route guards when improving the interface.
