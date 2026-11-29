@@ -33,7 +33,7 @@ async function startPreviewServer(): Promise<{ server: ReturnType<typeof createS
       return;
     }
 
-    const requestedPath = path.resolve(distDirectory, '.' + pathname);
+    const requestedPath = pathname === '/' ? path.join(distDirectory, 'index.html') : path.resolve(distDirectory, '.' + pathname);
     const safePath = requestedPath.startsWith(distDirectory + path.sep) || requestedPath === path.join(distDirectory, 'index.html');
     if (!safePath) {
       response.writeHead(404).end();
@@ -41,7 +41,7 @@ async function startPreviewServer(): Promise<{ server: ReturnType<typeof createS
     }
 
     try {
-      const filePath = pathname === '/' ? path.join(distDirectory, 'index.html') : requestedPath;
+      const filePath = requestedPath;
       const content = await readFile(filePath);
       response.writeHead(200, {
         'Content-Type': contentTypes[path.extname(filePath)] ?? 'application/octet-stream',
