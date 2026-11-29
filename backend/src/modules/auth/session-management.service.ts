@@ -137,6 +137,29 @@ export async function revokeOtherAccountSessions(actor: AuthActor): Promise<numb
   });
 }
 
+export async function revokeAllAccountSessions(actor: AuthActor): Promise<number> {
+  return db.transaction(async ({ query }) => {
+    const selected = await query<{ sessionId: string; expiresAt: Date | string }>(
+      'SELECT sessionId, expiresAt FROM auth_sessions WHERE userId = $1 AND revokedAt IS NULL AND expiresAt > CURRENT_TIMESTAMP FOR UPDATE',
+      [actor.userId]
+    );
+    for (const session of selected.rows) {
+      await query(
+        'INSERT INTO auth_token_revocations (tokenId, expiresAt) VALUES ($1, $2) ON DUPLICATE KEY UPDATE tokenId = VALUES(tokenId)',
+        [session.sessionId, session.expiresAt]
+      );
+    }
+    await query('UPDATE auth_sessions SET revokedAt = CURRENT_TIMESTAMP WHERE userId = $1 AND revokedAt IS NULL', [actor.userId]);
+    await query('UPDATE users SET authVersion = authVersion + 1, updatedAt = CURRENT_TIMESTAMP WHERE id = $1', [actor.userId]);
+    await query(
+      `INSERT INTO platform_audit_logs (id, userId, action, entityType, entityId, details)
+       VALUES ($1, $2, 'AUTH_ALL_SESSIONS_REVOKED', 'User', $2, $3)`,
+      [`audit-${randomUUID()}`, actor.userId, `Signed out everywhere; invalidated ${selected.rows.length} recorded session(s), including sessions issued before device tracking.`]
+    );
+    return selected.rows.length;
+  });
+}
+
 export async function recordSessionActivity(actor: AuthActor): Promise<void> {
   if (!actor.sessionId) return;
   await db.query(
