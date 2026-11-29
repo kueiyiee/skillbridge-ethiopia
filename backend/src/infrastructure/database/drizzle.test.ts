@@ -30,7 +30,7 @@ test('identifies the actual MySQL-compatible database engine', () => {
 });
 
 test('recent migrations preserve security and feature ordering', () => {
-  assert.deepEqual(expectedMigrationNames.slice(-11), [
+  assert.deepEqual(expectedMigrationNames.slice(-12), [
     '20261022000200_email_otp_verification',
     '20261023000100_shared_login_rate_limits',
     '20261023000200_admin_email_verification',
@@ -42,6 +42,7 @@ test('recent migrations preserve security and feature ordering', () => {
     '20261026000100_candidate_skill_assessments',
     '20261112000100_verified_report_registry',
     '20261112000200_authenticator_mfa',
+    '20261129000100_unified_communications',
   ]);
 });
 
@@ -85,7 +86,7 @@ test('registered password reset migration adds the auth version required by logi
 
 test('registered application messaging migration stores scoped, readable conversations', async () => {
   const migrationName = '20261025000100_application_messaging';
-  assert.equal(expectedMigrationNames.at(-5), migrationName);
+  assert.equal(expectedMigrationNames.at(-6), migrationName);
 
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
@@ -101,7 +102,7 @@ test('registered application messaging migration stores scoped, readable convers
 
 test('registered recruitment workflow migration adds shortlist/hired stages and private, idempotent batch delivery', async () => {
   const migrationName = '20261025000200_employer_recruitment_workflow';
-  assert.equal(expectedMigrationNames.at(-4), migrationName);
+  assert.equal(expectedMigrationNames.at(-5), migrationName);
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
     'utf8',
@@ -111,4 +112,17 @@ test('registered recruitment workflow migration adds shortlist/hired stages and 
   assert.match(migrationSql, /CREATE TABLE `employer_message_batches`/);
   assert.match(migrationSql, /application_messages_deliveryBatchId_applicationId_key/);
   assert.match(migrationSql, /FOREIGN KEY \(`deliveryBatchId`\) REFERENCES `employer_message_batches`/);
+});
+test('registered unified communication migration stores role-based messages and per-user receipts', async () => {
+  const migrationName = '20261129000100_unified_communications';
+  assert.equal(expectedMigrationNames.at(-1), migrationName);
+  const migrationSql = await readFile(
+    new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
+    'utf8',
+  );
+  assert.match(migrationSql, /CREATE TABLE `platform_communications`/);
+  assert.match(migrationSql, /ENUM\('DIRECT', 'ANNOUNCEMENT'\)/);
+  assert.match(migrationSql, /CREATE TABLE `platform_communication_receipts`/);
+  assert.match(migrationSql, /PRIMARY KEY \(`messageId`, `userId`\)/);
+  assert.match(migrationSql, /FOREIGN KEY \(`userId`\) REFERENCES `users`/);
 });
