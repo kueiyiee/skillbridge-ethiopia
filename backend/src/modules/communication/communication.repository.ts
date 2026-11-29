@@ -66,7 +66,7 @@ export async function assertDirectContactAllowed(
       JOIN employer_profiles ep ON ep.id = j."employerId" AND ep."archivedAt" IS NULL AND ep."userId" = $1 AND ep."isApproved" = true
       JOIN job_seeker_profiles jsp ON jsp.id = ja."jobSeekerId"
       JOIN users candidate ON candidate.id = jsp."userId" AND candidate."isActive" = true AND candidate."archivedAt" IS NULL
-      WHERE candidate.id = $2 AND ja."archivedAt" IS NULL AND ja.status NOT IN ('REJECTED', 'WITHDRAWN')
+      WHERE candidate.id = $2 AND ja."archivedAt" IS NULL
       UNION SELECT u.id AS "userId", u."fullName", u.role, u."avatarUrl" FROM users u
       WHERE u.id = $2 AND u.role = 'ADMIN' AND u."isActive" = true AND u."archivedAt" IS NULL LIMIT 1`;
   } else {
