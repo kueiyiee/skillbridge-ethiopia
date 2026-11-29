@@ -101,7 +101,7 @@ export async function revokeAccountSession(actor: AuthActor, sessionId: string):
       [sessionId, actor.userId]
     );
     const session = selected.rows[0];
-    if (!session || session.revokedAt || new Date(session.expiresAt).getTime() <= Date.now()) return false;
+    if (!session || session.revokedAt || timestamp(session.expiresAt) <= Date.now()) return false;
     const expiry = Math.floor(timestamp(session.expiresAt) / 1000);
     await query(
       'INSERT INTO auth_token_revocations (tokenId, expiresAt) VALUES ($1, FROM_UNIXTIME($2)) ON DUPLICATE KEY UPDATE tokenId = VALUES(tokenId)',
@@ -190,6 +190,6 @@ export async function listPlatformSessionActivity(limit = 100) {
     userId: row.userId, fullName: row.fullName, email: row.email, role: row.role,
     browser: row.browser, operatingSystem: row.operatingSystem, deviceType: row.deviceType,
     ipAddress: privacySafeIp(row.ipAddress || ''), createdAt: row.createdAt, lastSeenAt: row.lastSeenAt,
-    status: row.revokedAt ? 'REVOKED' : new Date(row.expiresAt).getTime() <= Date.now() ? 'EXPIRED' : 'ACTIVE',
+    status: row.revokedAt ? 'REVOKED' : timestamp(row.expiresAt) <= Date.now() ? 'EXPIRED' : 'ACTIVE',
   }));
 }
