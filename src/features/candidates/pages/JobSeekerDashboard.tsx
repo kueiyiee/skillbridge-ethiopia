@@ -12,6 +12,7 @@ import { DashboardLayout } from '@/src/components/shared/DashboardLayout';
 import { DashboardMetricCard } from '@/src/components/shared/DashboardPrimitives';
 import { CareerParticleField } from '@/src/components/shared/CareerParticleField';
 import { CandidateMessagesPanel } from '../components/CandidateMessagesPanel';
+import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { 
   User, 
   Briefcase, 
@@ -920,7 +921,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
         )}
 
         {/* Tab 3: Saved Bookmarks */}
-        {activeTab === 'messages' && <CandidateMessagesPanel onNavigate={onNavigate} />}
+        {activeTab === 'messages' && <div className="space-y-6"><UnifiedCommunicationCenter /><CandidateMessagesPanel onNavigate={onNavigate} /></div>}
 
         {activeTab === 'saved' && (
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors p-6 space-y-4">

@@ -7,6 +7,7 @@ import { BrandLogo } from '@/src/components/shared/BrandLogo';
 import { EthiopianDateTime } from '@/src/components/shared/EthiopianDateTime';
 import { DashboardMetricCard, DashboardPageHeader } from '@/src/components/shared/DashboardPrimitives';
 import { DashboardNotificationCenter } from '@/src/components/shared/DashboardNotificationCenter';
+import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { ThemeSwitcher } from '@/src/components/navigation/ThemeSwitcher';
 import { AdminManagement } from '../components/AdminManagement';
 import { SecurityIntelligenceCenter, type SecurityAuditEvent } from '../components/SecurityIntelligenceCenter';
@@ -57,6 +58,7 @@ const adminNavGroups = [
     label: 'Insights & services',
     items: [
       { id: 'audit', label: 'Audit Logs', emoji: '📜', title: 'Audit Logs', description: 'Search the read-only record of administrative and platform events.' },
+      { id: 'communications', label: 'Communications', emoji: '💬', title: 'Communications', description: 'Message any active account and publish role-based platform announcements.' },
       { id: 'security', label: 'Security Intelligence', emoji: '🛡️', title: 'Security Intelligence Center', description: 'Review persisted security-related audit activity and current service diagnostics.' }, 
       { id: 'diagnostics', label: 'System Health', emoji: '🖥️', title: 'System Health', description: 'Check application, database, migration, and integration status.' },
       { id: 'ai', label: 'AI & Integrations', emoji: '🤖', title: 'AI & Integrations', description: 'Review configured AI providers and their recorded service status.' },
@@ -976,6 +978,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         {actionError && <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-200" role="alert">{actionError}</div>}
 
       {activeTab === 'management' && <AdminManagement />}
+      {activeTab === 'communications' && <UnifiedCommunicationCenter />}
 
       {activeTab === 'overview' && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[

@@ -32,6 +32,8 @@ const applicationTables = [
   'job_skill_requirements',
   'job_applications',
   'application_messages',
+  'platform_communications',
+  'platform_communication_receipts',
   'employer_message_batches',
   'saved_jobs',
   'skill_assessments',
