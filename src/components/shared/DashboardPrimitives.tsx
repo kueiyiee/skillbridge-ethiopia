@@ -25,7 +25,7 @@ export function DashboardPageHeader({
   return (
     <header className={`flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${className}`.trim()}>
       <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800 dark:text-cyan-300">{eyebrow}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-800 dark:text-slate-200">{eyebrow}</p>
         <h2 id={titleId} className="mt-1 text-xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-2xl">{title}</h2>
         {description && <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">{description}</p>}
       </div>
@@ -59,7 +59,7 @@ export function DashboardMetricCard({
   ariaLabel,
   progress,
   className = '',
-  iconClassName = 'text-cyan-700 dark:text-cyan-300',
+  iconClassName = 'text-slate-700 dark:text-slate-200',
 }: DashboardMetricCardProps) {
   const content = (
     <>
@@ -78,7 +78,7 @@ export function DashboardMetricCard({
           aria-valuenow={Math.min(100, Math.max(0, progress.value))}
         >
           <span
-            className="block h-full rounded-full bg-cyan-700 transition-[width] dark:bg-cyan-400"
+            className="block h-full rounded-full bg-slate-900 transition-[width] dark:bg-slate-100"
             style={{ width: `${Math.min(100, Math.max(0, progress.value))}%` }}
           />
         </span>
@@ -95,7 +95,7 @@ export function DashboardMetricCard({
         type="button"
         onClick={onClick}
         aria-label={ariaLabel || label}
-        className={`${sharedClassName} group min-h-[112px] hover:border-cyan-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:hover:border-cyan-800`}
+        className={`${sharedClassName} group min-h-[112px] hover:border-slate-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:hover:border-slate-500`}
       >
         {content}
       </button>
