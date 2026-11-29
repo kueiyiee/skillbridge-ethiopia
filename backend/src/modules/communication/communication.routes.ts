@@ -18,7 +18,7 @@ const announcementLimit = rateLimit({
   store: createMysqlRateLimitStore('mysql-platform-announcement:'),
   windowMs: 60 * 60 * 1000,
   limit: 5,
-  keyGenerator: (req) => req.user?.userId ?? req.ip,
+  keyGenerator: (req) => req.user?.userId ?? req.ip ?? 'unknown',
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { success: false, error: 'Announcements are temporarily rate limited. Please try again later.' },
