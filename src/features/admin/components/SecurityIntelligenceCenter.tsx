@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, ArrowUpRight, Clock, Database, Lock, ShieldCheck } from 'lucide-react';
-import { api } from '@/src/services/api-client';
+import { api, type AdminSecuritySessionActivity } from '@/src/services/api-client';
 
 export interface SecurityAuditEvent {
   id: string;
@@ -40,10 +40,13 @@ export const SecurityIntelligenceCenter: React.FC<SecurityIntelligenceCenterProp
   onOpenAudit,
 }) => {
   const [mfaSummary, setMfaSummary] = useState<Array<{ role: string; totalAccounts: number; mfaEnabled: number }> | null>(null);
+  const [sessionActivity, setSessionActivity] = useState<AdminSecuritySessionActivity[] | null>(null);
+  const [sessionActivityError, setSessionActivityError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     api.getAdminMfaAdoptionSummary().then((summary) => { if (active) setMfaSummary(summary); }).catch(() => { if (active) setMfaSummary(null); });
+    api.getAdminSecuritySessionActivity(100).then((sessions) => { if (active) setSessionActivity(sessions); }).catch((error: unknown) => { if (active) { setSessionActivity(null); setSessionActivityError(error instanceof Error ? error.message : 'Sign-in activity is unavailable.'); } });
     return () => { active = false; };
   }, []);
 
@@ -120,6 +123,30 @@ export const SecurityIntelligenceCenter: React.FC<SecurityIntelligenceCenterProp
           ))}
         </div>
       </div>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-labelledby="security-session-report-title">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 dark:border-slate-800 sm:px-5">
+          <div>
+            <h3 id="security-session-report-title" className="text-sm font-bold text-slate-950 dark:text-white">Platform sign-in & device report</h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Latest 100 recorded sessions across all account roles. Read-only administrator visibility.</p>
+          </div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{sessionActivity ? sessionActivity.length.toLocaleString() + ' records' : 'Unavailable'}</span>
+        </div>
+        {sessionActivityError && <p className="m-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{sessionActivityError}</p>}
+        {!sessionActivity && !sessionActivityError && <p className="p-5 text-xs text-slate-500">Loading recorded sign-in activity…</p>}
+        {sessionActivity && sessionActivity.length === 0 && <p className="p-5 text-xs text-slate-500">No device sessions have been recorded yet.</p>}
+        {sessionActivity && sessionActivity.length > 0 && <div className="overflow-x-auto"><table className="min-w-full text-left text-xs">
+          <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400"><tr><th className="px-4 py-3">Account</th><th className="px-4 py-3">Device / Browser</th><th className="px-4 py-3">Masked IP</th><th className="px-4 py-3">Signed in</th><th className="px-4 py-3">Status</th></tr></thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{sessionActivity.map((item, index) => <tr key={item.userId + item.createdAt + index}>
+            <td className="whitespace-nowrap px-4 py-3"><p className="font-semibold text-slate-900 dark:text-white">{item.fullName}</p><p className="mt-0.5 text-[10px] text-slate-500">{item.email} · {item.role.replaceAll('_', ' ')}</p></td>
+            <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">{item.deviceType} · {item.browser}<p className="mt-0.5 text-[10px] text-slate-500">{item.operatingSystem}</p></td>
+            <td className="whitespace-nowrap px-4 py-3 font-mono text-slate-600 dark:text-slate-300">{item.ipAddress}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{new Date(item.createdAt).toLocaleString()}</td>
+            <td className="whitespace-nowrap px-4 py-3"><span className={item.status === 'ACTIVE' ? 'rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300'}>{item.status}</span></td>
+          </tr>)}</tbody>
+        </table></div>}
+        <p className="border-t border-slate-100 px-4 py-3 text-[10px] leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400">This report covers sessions recorded after the session registry migration and deployment. It is not a geolocation or threat-detection service. IPs are masked; browser and device labels are approximate.</p>
+      </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.75fr)]">
         <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
