@@ -103,7 +103,7 @@ Live MySQL connectivity, migration execution, and data migration are not verifie
 
 The production application is the **root Vite/React application**. Its runtime entry points are the root `index.html`, `vite.config.ts`, and `src/` directory. The Express API and feature modules live under `backend/src/`.
 
-The `frontend/` directory is an **architecture blueprint only**. It is not a second frontend, is not included in the production build, and must not receive active product implementation by copying or relocating the root application. Its scaffolded E2E files are placeholders and do not count as executable tests or CI coverage. See [the frontend boundary note](frontend/README.md) and [the architecture specification](docs/architecture.md).
+The `frontend/` directory is an **architecture blueprint only**. It is not a second frontend, is not included in the production build, and must not receive active product implementation by copying or relocating the root application. The former placeholder E2E specs have been removed. The active browser smoke test lives under `tests/e2e/` and is run by CI against the production build. See [the frontend boundary note](frontend/README.md) and [the architecture specification](docs/architecture.md).
 
 There are exactly **three primary role dashboards** in the active router:
 
