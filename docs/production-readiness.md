@@ -22,7 +22,8 @@ This document separates code-level checks from operational checks that cannot be
 - [x] Add an initial Content-Security-Policy-Report-Only header with current inline theme and Google Fonts allowances.
 - [ ] Collect and review real browser CSP reports; remove unsafe inline allowances using nonce/hash-based script policy, then enforce CSP only after validation.
 - [x] Move feature-level rate limits from process-local memory to the shared MySQL store so limits are consistent across API instances.
-- [x] Fail closed for production profile-image and employer-document uploads unless the operator explicitly confirms durable storage via UPLOAD_STORAGE_DURABLE=true. Render defaults to false until a persistent disk/object storage is configured.\n- [ ] Add upload retention, storage-capacity monitoring, backup, restore, and orphan-file reconciliation procedures.
+- [x] Fail closed for production profile-image and employer-document uploads unless the operator explicitly confirms durable storage via UPLOAD_STORAGE_DURABLE=true. Render defaults to false until a persistent disk/object storage is configured.
+- [ ] Add upload retention, storage-capacity monitoring, backup, restore, and orphan-file reconciliation procedures.
 - [ ] Add route-level pagination/filtering where API inventory documents current unbounded collections.
 - [ ] Add production-grade observability: error aggregation, uptime/latency alerts, database connection/pool metrics, and AI provider failure metrics.
 - [ ] Add a documented disaster-recovery exercise and verify that backups can be restored.
