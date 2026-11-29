@@ -39,18 +39,18 @@ function NavigationButton({
       disabled={disabled}
       aria-current={active ? 'page' : undefined}
       title={item.label}
-      className={`group relative flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+      className={`group relative flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 ${
         active
-          ? 'bg-cyan-50 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100'
+          ? 'bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-white'
           : item.id === 'sign-out'
             ? 'text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
       }`}
     >
-      {active && <span className="absolute bottom-2 left-0 top-2 w-0.5 rounded-full bg-cyan-600 dark:bg-cyan-300" aria-hidden="true" />}
-      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-cyan-800 dark:text-cyan-200' : 'text-slate-400 group-hover:text-cyan-700 dark:group-hover:text-cyan-300'}`} aria-hidden="true" />
+      {active && <span className="absolute bottom-2 left-0 top-2 w-0.5 rounded-full bg-slate-900 dark:bg-white" aria-hidden="true" />}
+      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-slate-800 dark:text-slate-100' : 'text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white'}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-600 dark:bg-cyan-300" aria-hidden="true" />}
+      {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-900 dark:bg-white" aria-hidden="true" />}
     </button>
   );
 }
@@ -224,7 +224,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   type="button"
                   onClick={() => activate(item)}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${active ? 'bg-cyan-50 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+                  className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 ${active ? 'bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {item.label}
