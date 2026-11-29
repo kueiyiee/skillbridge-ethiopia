@@ -45,6 +45,13 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - name: Install Chromium for browser smoke tests
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Run browser smoke tests against the production build
+        run: npm run test:e2e
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
       - run: npm run build:server
       - name: Run MySQL integration tests
         run: npm run test:integration
