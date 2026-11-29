@@ -52,6 +52,51 @@ export interface ApplicationMessageThread {
   lastMessageSenderId: string | null;
 }
 
+export type CommunicationRole = 'ADMIN' | 'EMPLOYER' | 'JOB_SEEKER';
+export type CommunicationAudience = 'ALL' | 'JOB_SEEKER' | 'EMPLOYER';
+export interface CommunicationContact {
+  userId: string;
+  fullName: string;
+  role: CommunicationRole;
+  avatarUrl: string | null;
+}
+export interface CommunicationDirectMessage {
+  id: string;
+  senderUserId: string;
+  recipientUserId: string;
+  senderName: string;
+  body: string;
+  subject: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+export interface CommunicationThread {
+  userId: string;
+  fullName: string;
+  role: CommunicationRole;
+  avatarUrl: string | null;
+  lastMessage: string;
+  lastMessageAt: string;
+  lastMessageSenderId: string;
+  unreadCount: number;
+}
+export interface CommunicationAnnouncement {
+  id: string;
+  senderUserId: string;
+  senderName: string;
+  senderRole: CommunicationRole;
+  audience: CommunicationAudience;
+  subject: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
+export interface CommunicationInbox {
+  threads: CommunicationThread[];
+  announcements: CommunicationAnnouncement[];
+  unreadCount: number;
+}
+
 export interface CandidateSkillAssessmentQuestion {
   id: string;
   prompt: string;
@@ -1083,6 +1128,51 @@ export const api = {
     });
     const data = await safeJson(res, 'Candidate update could not be sent');
     return data.data;
+  },
+
+  async getCommunicationContacts(search = ''): Promise<CommunicationContact[]> {
+    const params = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
+    const res = await fetch(`/api/communication/contacts${params}`, { credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store' });
+    const data = await safeJson(res, 'Contacts could not be loaded');
+    return requireArray<CommunicationContact>(data.data, 'Communication contacts');
+  },
+
+  async getCommunicationInbox(): Promise<CommunicationInbox> {
+    const res = await fetch('/api/communication/inbox', { credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store' });
+    const data = await safeJson(res, 'Communication inbox could not be loaded');
+    const inbox = data.data as CommunicationInbox;
+    if (!inbox || !Array.isArray(inbox.threads) || !Array.isArray(inbox.announcements) || typeof inbox.unreadCount !== 'number') {
+      throw new Error('Communication inbox returned an invalid response.');
+    }
+    return inbox;
+  },
+
+  async getDirectCommunication(userId: string): Promise<{ contact: CommunicationContact; messages: CommunicationDirectMessage[] }> {
+    const res = await fetch(`/api/communication/direct/${encodeURIComponent(userId)}`, { credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store' });
+    const data = await safeJson(res, 'Conversation could not be loaded');
+    return data.data;
+  },
+
+  async sendDirectCommunication(payload: { recipientUserId: string; body: string; subject?: string }): Promise<void> {
+    const res = await fetch('/api/communication/direct', {
+      method: 'POST', credentials: 'same-origin', headers: getHeaders(), body: JSON.stringify(payload),
+    });
+    await safeJson(res, 'Message could not be sent');
+  },
+
+  async sendCommunicationAnnouncement(payload: { audience: CommunicationAudience; subject: string; body: string }): Promise<{ id: string; recipientCount: number }> {
+    const res = await fetch('/api/communication/announcements', {
+      method: 'POST', credentials: 'same-origin', headers: getHeaders(), body: JSON.stringify(payload),
+    });
+    const data = await safeJson(res, 'Announcement could not be sent');
+    return data.data;
+  },
+
+  async markCommunicationAnnouncementRead(messageId: string): Promise<void> {
+    const res = await fetch(`/api/communication/announcements/${encodeURIComponent(messageId)}/read`, {
+      method: 'PATCH', credentials: 'same-origin', headers: getHeaders(false),
+    });
+    await safeJson(res, 'Announcement could not be marked as read');
   },
 
   async updateApplicationStage(applicationId: string, status: string, statusNotes?: string): Promise<void> {
