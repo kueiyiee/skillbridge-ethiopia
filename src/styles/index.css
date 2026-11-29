@@ -1292,7 +1292,10 @@ button.sb-dashboard-metric:not(:disabled):hover {
   [class~="bg-indigo-50"], [class~="bg-indigo-100"], [class*="bg-indigo-50/"], [class*="bg-indigo-100/"],
   [class~="bg-violet-50"], [class~="bg-violet-100"], [class*="bg-violet-50/"], [class*="bg-violet-100/"],
   [class~="bg-purple-50"], [class~="bg-purple-100"], [class*="bg-purple-50/"], [class*="bg-purple-100/"],
-  [class~="bg-fuchsia-50"], [class*="bg-fuchsia-50/"], [class~="bg-pink-50"], [class*="bg-pink-50/"]
+  [class~="bg-fuchsia-50"], [class*="bg-fuchsia-50/"], [class~="bg-pink-50"], [class*="bg-pink-50/"],
+  [class*="dark:bg-sky-950/"], [class*="dark:bg-blue-950/"], [class*="dark:bg-cyan-950/"],
+  [class*="dark:bg-teal-950/"], [class*="dark:bg-indigo-950/"], [class*="dark:bg-violet-950/"],
+  [class*="dark:bg-purple-950/"]
 ) {
   background-color: #262626 !important;
 }
@@ -1364,6 +1367,18 @@ button.sb-dashboard-metric:not(:disabled):hover {
 .dashboard-shell .sb-dashboard-metric:hover {
   transform: translateY(-3px);
   box-shadow: 0 16px 34px -24px rgb(0 0 0 / 34%);
+}
+
+@keyframes sb-dashboard-bar-fill {
+  from { transform: scaleX(.02); }
+  to { transform: scaleX(1); }
+}
+
+.dashboard-shell [role="progressbar"] > span,
+.dashboard-shell [class*="bg-slate-700"][style*="width:"],
+.dashboard-shell [class*="bg-cyan-700"][style*="width:"] {
+  transform-origin: left center;
+  animation: sb-dashboard-bar-fill 900ms cubic-bezier(.2,.75,.25,1) both;
 }
 
 [data-theme="dark"] .dashboard-shell .sb-dashboard-metric:hover {
