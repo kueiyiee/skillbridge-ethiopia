@@ -10,7 +10,7 @@ type SessionMetadata = {
   deviceType: 'MOBILE' | 'TABLET' | 'DESKTOP' | 'UNKNOWN';
 };
 
-function describeUserAgent(value: string): SessionMetadata {
+export function describeUserAgent(value: string): SessionMetadata {
   const ua = value.toLowerCase();
   const browser = /edg\//.test(ua) ? 'Microsoft Edge'
     : /opr\//.test(ua) ? 'Opera'
@@ -33,15 +33,15 @@ function timestamp(value: Date | string): number {
   return value instanceof Date ? value.getTime() : Date.parse(value);
 }
 
-function privacySafeIp(ip: string): string {
+export function privacySafeIp(ip: string): string {
   if (!ip) return 'Not available';
   const normalized = ip.replace(/^::ffff:/i, '');
   if (normalized.includes('.')) {
     const parts = normalized.split('.');
     return parts.length === 4 ? `${parts[0]}.${parts[1]}.${parts[2]}.x` : 'Not available';
   }
-  const groups = normalized.split(':').filter(Boolean);
-  return groups.length ? `${groups.slice(0, 3).join(':')}::/48` : 'Not available';
+  const prefix = normalized.split('::')[0].split(':').filter(Boolean).slice(0, 3);
+  return prefix.length ? `${prefix.join(':')}::/48` : '::/48';
 }
 
 function clientIp(req: Request): string {
