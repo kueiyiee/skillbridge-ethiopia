@@ -8,7 +8,7 @@ The same central session service is used by Job Seeker, Employer, and Administra
 
 Migration: `20261129000200_auth_session_registry`.
 
-Each successful password sign-in, completed TOTP sign-in, email-verification activation, and password-change session refresh creates a server-side session record linked to the JWT `jti`. The registry records:
+Each successful password sign-in, completed TOTP sign-in, email-verification activation, and password-change session refresh creates a server-side session record linked to the JWT `jti`. Failed password sign-in attempts are also written to the platform audit log without storing the submitted email/username or password. The registry records:
 
 - Browser family and operating system inferred from the User-Agent header.
 - Device class (desktop, mobile, tablet, or unknown).
