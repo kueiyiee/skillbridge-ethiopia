@@ -47,7 +47,9 @@ jobs:
       - run: npm run build
       - name: Install Chromium for browser smoke tests
         id: chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
+        with:
+          install-dependencies: true
       - name: Run browser smoke tests against the production build
         run: npm run test:e2e
         env:
