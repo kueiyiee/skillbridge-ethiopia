@@ -23,8 +23,8 @@ export function buildContentSecurityPolicyReportOnly(reportUri?: string): string
   if (reportUri) {
     try {
       const parsed = new URL(reportUri);
-      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !/[;\\s]/.test(parsed.href)) {
-        directives.push(`report-uri ${parsed.href}`);
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !/[;\s]/.test(parsed.href)) {
+        directives.push('report-uri ' + parsed.href);
       }
     } catch {
       // Invalid optional reporting endpoints are ignored; headers remain safe.
