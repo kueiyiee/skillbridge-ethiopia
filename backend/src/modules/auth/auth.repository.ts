@@ -177,6 +177,7 @@ export async function replacePasswordAndRevokeSession(
       'INSERT INTO auth_token_revocations (tokenId, "expiresAt") VALUES ($1, FROM_UNIXTIME($2)) ON DUPLICATE KEY UPDATE tokenId = VALUES(tokenId)',
       [sessionId, sessionExpiresAt]
     );
+    await query('UPDATE auth_sessions SET revokedAt = CURRENT_TIMESTAMP WHERE userId = $1 AND revokedAt IS NULL', [userId]);
     await query(
       `INSERT INTO platform_audit_logs (id, "userId", action, "entityType", "entityId", details)
        VALUES ($1, $2, $3, $4, $5, $6)`,

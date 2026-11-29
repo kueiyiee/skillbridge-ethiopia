@@ -6,6 +6,7 @@ import { api, type AccountProfile, type AccountProfileUpdate } from '@/src/servi
 import { BackButton } from '@/src/components/navigation/BackButton';
 import { PasswordChangeForm } from '@/src/features/auth/components/PasswordChangeForm';
 import { MfaSettingsPanel } from '@/src/features/auth/components/MfaSettingsPanel';
+import { SessionManagementPanel } from '@/src/features/auth/components/SessionManagementPanel';
 
 const imageMaxBytes = 2 * 1024 * 1024;
 const phonePrefixes = ['+251', '+1', '+44', '+91', '+254', '+971'];
@@ -488,6 +489,7 @@ export const AccountProfilePage: React.FC = () => {
           {activeSection === 'security' && <Section id="security" title="Security" description="Manage your password and authenticator-based two-factor sign-in protection.">
             <PasswordChangeForm />
             <MfaSettingsPanel />
+            <SessionManagementPanel />
           </Section>}
 
           {activeSection === 'account-actions' && <section className="rounded-2xl border border-rose-200 bg-white p-4 dark:border-rose-900/70 dark:bg-slate-900 sm:p-5" aria-labelledby="settings-sign-out-title">

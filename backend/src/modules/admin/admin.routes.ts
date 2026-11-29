@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import { rateLimit } from 'express-rate-limit';
 import { authenticateToken, requireRole } from '../../middleware/auth';
+import { listPlatformSessionActivityController } from '../auth/session-management.controller';
 import {
   getAdminMetricsController,
   getAdminDiagnosticsController,
@@ -84,6 +85,7 @@ router.get('/jobs', listAdminJobsController);
 router.patch('/jobs/:id/moderate', governanceMutationLimit, moderateAdminJobController);
 router.get('/audit-logs', listAuditLogsController);
 router.get('/security/mfa-summary', getAdminMfaAdoptionSummaryController);
+router.get('/security/sessions', listPlatformSessionActivityController);
 router.get('/reports', reportPreviewLimit, getAdminReportController);
 router.post('/reports/export', reportExportLimit, exportAdminReportController);
 router.get('/metrics', getAdminMetricsController);

@@ -145,3 +145,18 @@ This implementation is authenticator-app TOTP MFA. WebAuthn/passkeys (the correc
 - Existing login, email verification, employer verification, applications, messaging, AI Nexus, and deployment workflows continue to pass.
 - Run `npm run lint`, `npm test`, `npm run build`, and the MySQL integration suite in an environment with the required test database before merge.
 - Do not describe the platform as certified, penetration-tested, or production-secure without independent evidence.
+
+## Implemented account device-session controls
+
+The shared authentication module now records successful password, completed TOTP, email-verification activation, and password-change refresh sessions in `auth_sessions` (migration `20261129000200_auth_session_registry`).
+
+- All three account roles use the shared Account Settings → Security panel.
+- Users can inspect their own latest 100 recorded sessions, including inferred browser, operating system, device class, masked IP, sign-in time, last activity, expiry, and status.
+- Users can remotely revoke one owned session, revoke all other recorded sessions, or sign out everywhere. Global sign-out increments `users.authVersion`, so even pre-registry JWTs are invalidated.
+- The shared authentication middleware refreshes session last-activity at most once per five minutes.
+- Administrators have a read-only cross-role sign-in activity report at `GET /api/admin/security/sessions`; it masks IPs and does not expose session IDs or provide silent account impersonation.
+- Session creation and revocation are persisted in MySQL and written to platform audit history.
+
+The browser, operating-system, and device labels are best-effort User-Agent classification, not verified device identity. IP addresses are masked in the UI. The report is not a SIEM, IDS, geolocation system, or security certification. Only sessions created after migration/deployment are individually listed; the sign-out-everywhere operation also invalidates earlier JWT sessions.
+
+**Release gate:** apply the session-registry migration to the exact target database before deploying the new backend. The new authenticated middleware and login flow depend on the `auth_sessions` table. Back up first, verify database engine/version and endpoint, and test single-session revocation plus global logout against a disposable MySQL database before production rollout.

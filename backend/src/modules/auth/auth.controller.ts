@@ -29,6 +29,7 @@ import {
 } from './email-verification.service';
 import { assertEmailDeliveryConfigured, sendVerificationEmail } from './auth.email';
 import { beginAuthenticatorEnrollment, confirmAuthenticatorEnrollment, disableAuthenticatorMfa, getAuthenticatorMfaStatus } from './mfa.service';
+import { recordAuthenticatedSession, recordFailedLoginAttempt, revokeAccountSession } from './session-management.service';
 
 function requestId(req: Request): string {
   return String(req.headers['x-request-id'] ?? '');
@@ -207,6 +208,7 @@ export async function verifyEmailController(req: Request, res: Response) {
     }
     const result = await verifyRegistrationCode(getEmailVerificationToken(req), parsed.data.code);
     clearEmailVerificationCookie(res);
+    await recordAuthenticatedSession(result.token, req);
     setSessionCookie(res, result.token);
     console.info('[auth-email] OTP verification succeeded.', { requestId: correlationId });
     return res.set('Cache-Control', 'no-store').json({ success: true, user: result.user });
@@ -230,10 +232,14 @@ export async function loginController(req: Request, res: Response) {
       clearSessionCookie(res);
       return res.set('Cache-Control', 'no-store').json({ success: true, mfaRequired: true, challengeId: result.challengeId, user: result.user });
     }
+    await recordAuthenticatedSession(result.token, req);
     setSessionCookie(res, result.token);
     const { token: _token, ...response } = result;
     return res.set('Cache-Control', 'no-store').json({ success: true, ...response });
   } catch (error) {
+    if (error instanceof AuthError && error.statusCode === 401) {
+      try { await recordFailedLoginAttempt(req); } catch { console.error('[auth] Failed sign-in audit event could not be persisted.'); }
+    }
     return handleError(res, error);
   }
 }
@@ -243,10 +249,14 @@ export async function completeMfaLoginController(req: Request, res: Response) {
     const parsed = mfaLoginSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ success: false, error: 'Invalid MFA challenge or code.' });
     const result = await completeMfaLogin(parsed.data.challengeId, parsed.data.code);
+    await recordAuthenticatedSession(result.token, req);
     setSessionCookie(res, result.token);
     const { token: _token, ...response } = result;
     return res.set('Cache-Control', 'no-store').json({ success: true, ...response });
   } catch (error) {
+    if (error instanceof AuthError && error.statusCode === 401) {
+      try { await recordFailedLoginAttempt(req); } catch { console.error('[auth] Failed MFA audit event could not be persisted.'); }
+    }
     return handleError(res, error);
   }
 }
@@ -328,6 +338,7 @@ export async function changePasswordController(req: Request, res: Response) {
   try {
     const session = verifyToken(token);
     const result = await changePassword(req.user!, parsed.data, session);
+    await recordAuthenticatedSession(result.token, req);
     setSessionCookie(res, result.token);
     return res.set('Cache-Control', 'no-store').json({ success: true, message: result.message });
   } catch (error) {
@@ -359,6 +370,7 @@ export async function logoutController(req: Request, res: Response) {
     }
     if (session.sessionId && session.sessionExpiresAt) {
       try {
+        await revokeAccountSession(session, session.sessionId);
         await revokeSession(session.sessionId, session.sessionExpiresAt);
       } catch {
         return res.status(503).set('Cache-Control', 'no-store').json({

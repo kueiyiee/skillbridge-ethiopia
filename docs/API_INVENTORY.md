@@ -5,6 +5,10 @@ Base path: `/api`. The frontend uses same-origin requests through `src/services/
 Status codes below describe intended handler behavior. Validation failures generally return `400`, missing records `404`, unauthenticated requests `401`/`403`, and unexpected or unavailable database/service operations `500`/`503`.
 
 | `GET /api/auth/mfa` | Authenticated | Returns the current account's TOTP MFA status and remaining recovery-code count. |
+| `GET /api/auth/sessions` | Authenticated account owner | Lists the caller's latest 100 recorded sessions with inferred browser/OS/device class, masked IP, sign-in time, last activity, expiry, and status. |
+| `DELETE /api/auth/sessions/:sessionId` | Authenticated account owner; rate-limited | Revokes one session only when it belongs to the caller. |
+| `DELETE /api/auth/sessions/others` | Authenticated account owner; rate-limited | Revokes the caller's other active recorded sessions while preserving the current session. |
+| `DELETE /api/auth/sessions/all` | Authenticated account owner; rate-limited | Increments account authVersion, invalidates every outstanding session (including pre-registry JWTs), and signs the caller out everywhere. |
 | `POST /api/auth/mfa/totp/enroll` | Authenticated + current password | Creates an encrypted pending TOTP enrollment and returns the one-time setup URI/secret. |
 | `POST /api/auth/mfa/totp/confirm` | Authenticated | Verifies the authenticator code, enables MFA, and returns one-time recovery codes. |
 | `POST /api/auth/mfa/totp/disable` | Authenticated + current password + TOTP | Disables TOTP after password and current authenticator-code verification. |
@@ -28,7 +32,7 @@ Status codes below describe intended handler behavior. Validation failures gener
 | `GET /api/auth/email-verification` | Pending verification cookie | Returns the masked destination and resend timing; it does not reveal a code or account identifier. |
 | `POST /api/auth/email-verification/resend` | Pending verification cookie; IP and account rate-limited | Invalidates the prior OTP and sends a replacement after the cooldown. |
 | `POST /api/auth/email-verification/verify` | Pending verification cookie; IP and attempt rate-limited | Accepts a six-digit code. On success, atomically marks the account email-verified and active, invalidates the challenge, and sets the authenticated session cookie. |
-| `POST /api/auth/login` | Public, rate-limited | Accepts email or administrator username and password. Invalid credentials remain generic; a correct password for a pending email receives a verification-required response and no session. Password hashes and JWTs are not returned. |
+| `POST /api/auth/login` | Public, rate-limited | Accepts email or administrator username and password. Invalid credentials remain generic and are written to the security audit log without storing the submitted identifier/password; a correct password for a pending email receives a verification-required response and no session. Successful sign-ins create a server-side device-session record. Password hashes and JWTs are not returned. |
 | `GET /api/auth/me` | Authenticated session | Checks session revocation and reloads the active, email-verified user and role from MySQL before returning identity plus the caller's own profile. |
 | `PATCH /api/auth/me` | Authenticated session | Validates at least one bounded `fullName`/`phone` field and updates only the caller's account. |
 | `POST /api/auth/change-password` | Authenticated session; rate-limited | Requires the current password and matching new-password fields. New passwords must be at least 12 characters and no more than 72 UTF-8 bytes. Updates the bcrypt hash transactionally, revokes the current session, and returns a refreshed HttpOnly session cookie. |
@@ -116,6 +120,7 @@ All `/api/admin/*` routes require a valid token with `ADMIN` role.
 | `PATCH /api/admin/jobs/:id/moderate` | `ADMIN`, rate-limited | Accepts ACTIVE/PAUSED/CLOSED and a 3-500 character reason; locks the job and writes the status change and audit event atomically. Expired jobs and jobs for unapproved employers cannot be published; deadline editing is available through Data Management. |
 | `GET /api/admin/audit-logs` | `ADMIN` | Supports bounded pagination, search, action-type, and date-range filters; returns selected audit fields and actor identity, never credentials or auth headers. |
 | `GET /api/admin/metrics` | `ADMIN` | Returns real role/status-aware database aggregates. Average match score is `null` when no persisted scores exist; the UI reports `N/A`. |
+| `GET /api/admin/security/sessions?limit=100` | `ADMIN` | Read-only report of the latest 1–250 recorded sign-ins across roles with masked IP addresses; no session tokens or revocation controls are returned. |
 | `GET /api/admin/diagnostics` | `ADMIN` | Returns database health, engine/version, read-only migration-ledger state, table counts, app timestamp, and AI-provider model-access status without credentials. Overall status is degraded when required tables/migrations or a configured provider are unavailable. It provides no mutation/reset operations. |
 
 ## Evaluations

@@ -3,6 +3,7 @@ import { isSessionRevoked, resolveAuthenticatedUser } from '../modules/auth/auth
 import { verifyToken } from '../modules/auth/auth.tokens';
 import { getSessionToken } from '../modules/auth/auth.cookies';
 import type { AuthActor } from '../modules/auth/auth.types';
+import { recordSessionActivity } from '../modules/auth/session-management.service';
 
 export type AuthUser = AuthActor;
 export { generateToken } from '../modules/auth/auth.tokens';
@@ -36,7 +37,8 @@ export async function authenticateToken(req: Request, res: Response, next: NextF
     if (!user) {
       return res.status(401).json({ success: false, error: 'User account not found or deactivated.' });
     }
-    req.user = user;
+    req.user = { ...user, sessionId: decoded.sessionId, sessionExpiresAt: decoded.sessionExpiresAt };
+    await recordSessionActivity(req.user);
     return next();
   } catch {
     return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable.' });

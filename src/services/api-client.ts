@@ -399,6 +399,34 @@ export interface AccountProfileUpdate {
   employerDiscoverable: boolean;
 }
 
+export interface AccountSecuritySession {
+  id: string;
+  browser: string;
+  operatingSystem: string;
+  deviceType: 'MOBILE' | 'TABLET' | 'DESKTOP' | 'UNKNOWN';
+  ipAddress: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+  status: 'ACTIVE' | 'REVOKED' | 'EXPIRED';
+  revokedAt: string | null;
+}
+
+export interface AdminSecuritySessionActivity {
+  userId: string;
+  fullName: string;
+  email: string;
+  role: 'ADMIN' | 'EMPLOYER' | 'JOB_SEEKER';
+  browser: string;
+  operatingSystem: string;
+  deviceType: string;
+  ipAddress: string;
+  createdAt: string;
+  lastSeenAt: string;
+  status: 'ACTIVE' | 'REVOKED' | 'EXPIRED';
+}
+
 export const api = {
   async verifyIssuedReport(reportId: string): Promise<{ valid: boolean; verification: PublicReportVerification }> {
     const res = await fetch(`/api/report-verification/${encodeURIComponent(reportId)}`, {
@@ -503,6 +531,44 @@ export const api = {
     const res = await fetch('/api/auth/mfa', { headers: getHeaders(false), cache: 'no-store' });
     const data = await safeJson(res, 'MFA status could not be loaded');
     return data.data;
+  },
+
+  async getMySecuritySessions(): Promise<AccountSecuritySession[]> {
+    const res = await fetch('/api/auth/sessions', { credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store' });
+    const data = await safeJson(res, 'Session history could not be loaded');
+    return requireArray<AccountSecuritySession>(data.data, 'Session history');
+  },
+
+  async revokeMySecuritySession(sessionId: string): Promise<void> {
+    const res = await fetch(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'DELETE', credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store',
+    });
+    await safeJson(res, 'Device session could not be revoked');
+  },
+
+  async revokeAllSecuritySessions(): Promise<{ revokedCount: number }> {
+    const res = await fetch('/api/auth/sessions/all', {
+      method: 'DELETE', credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store',
+    });
+    const data = await safeJson(res, 'All device sessions could not be revoked');
+    return data.data;
+  },
+
+  async revokeOtherSecuritySessions(): Promise<{ revokedCount: number }> {
+    const res = await fetch('/api/auth/sessions/others', {
+      method: 'DELETE', credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store',
+    });
+    const data = await safeJson(res, 'Other device sessions could not be revoked');
+    return data.data;
+  },
+
+  async getAdminSecuritySessionActivity(limit = 100): Promise<AdminSecuritySessionActivity[]> {
+    const query = new URLSearchParams({ limit: String(limit) });
+    const res = await fetch(`/api/admin/security/sessions?${query.toString()}`, {
+      credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store',
+    });
+    const data = await safeJson(res, 'Security session report could not be loaded');
+    return requireArray<AdminSecuritySessionActivity>(data.data, 'Security session report');
   },
 
   async beginTotpEnrollment(currentPassword: string): Promise<{ secret: string; otpauthUrl: string; issuer: string; account: string }> {
