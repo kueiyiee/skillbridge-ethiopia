@@ -1,5 +1,7 @@
 # Admin Portal Validation
 
+> **Historical snapshot (2026-10-21).** This report describes the repository state at that date and is not a statement of current capabilities. Some limitations recorded below have since changed. For current implementation and release gates, use [the API inventory](API_INVENTORY.md), [the architecture specification](architecture.md), and [the production readiness checklist](production-readiness.md).
+
 **Date:** 2026-10-21  
 **Decision:** NOT READY for production release  
 **Scope:** Existing SKILLBRIDGE ET administration portal only. No separate dashboard was created.
