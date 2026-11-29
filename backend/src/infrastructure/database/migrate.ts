@@ -22,7 +22,8 @@ export const expectedMigrationNames = [
   '20261026000100_candidate_skill_assessments',
   '20261112000100_verified_report_registry',
   '20261112000200_authenticator_mfa',
-  '20261129000100_unified_communications'
+  '20261129000100_unified_communications',
+  '20261129000200_auth_session_registry'
 ];
 
 const migrations = expectedMigrationNames.map((name) => ({
