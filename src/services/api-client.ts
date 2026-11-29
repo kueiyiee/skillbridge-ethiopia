@@ -546,6 +546,14 @@ export const api = {
     await safeJson(res, 'Device session could not be revoked');
   },
 
+  async revokeAllSecuritySessions(): Promise<{ revokedCount: number }> {
+    const res = await fetch('/api/auth/sessions/all', {
+      method: 'DELETE', credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store',
+    });
+    const data = await safeJson(res, 'All device sessions could not be revoked');
+    return data.data;
+  },
+
   async revokeOtherSecuritySessions(): Promise<{ revokedCount: number }> {
     const res = await fetch('/api/auth/sessions/others', {
       method: 'DELETE', credentials: 'same-origin', headers: getHeaders(false), cache: 'no-store',
