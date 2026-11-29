@@ -19,6 +19,7 @@ export const SessionManagementPanel: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
+  const [revokingAll, setRevokingAll] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -64,6 +65,20 @@ export const SessionManagementPanel: React.FC = () => {
     }
   };
 
+  const revokeAll = async () => {
+    if (!window.confirm('Sign out this account on every device, including this one? You will need to sign in again.')) return;
+    setRevokingAll(true);
+    setMessage(null);
+    try {
+      await api.revokeAllSecuritySessions();
+      await api.logout();
+      window.location.assign('/login');
+    } catch (error) {
+      setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'All sessions could not be revoked.' });
+      setRevokingAll(false);
+    }
+  };
+
   const activeOtherSessions = sessions?.filter((session) => session.status === 'ACTIVE' && !session.isCurrent).length ?? 0;
 
   return (
@@ -84,6 +99,7 @@ export const SessionManagementPanel: React.FC = () => {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200"><Wifi className="h-4 w-4 text-emerald-600" /><span><strong>{activeOtherSessions}</strong> other active device session(s)</span></div>
         <button type="button" onClick={() => void revokeOthers()} disabled={revokingOthers || activeOtherSessions === 0} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><LogOut className="h-3.5 w-3.5" />{revokingOthers ? 'Signing out…' : 'Sign out other devices'}</button>
+        <button type="button" onClick={() => void revokeAll()} disabled={revokingAll} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-rose-500 px-3 text-xs font-bold text-rose-900 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-950/30"><LogOut className="h-3.5 w-3.5" />{revokingAll ? 'Revoking…' : 'Sign out everywhere'}</button>
       </div>
 
       {loading && !sessions && <p className="py-6 text-center text-xs text-slate-500" role="status">Loading your session history…</p>}
