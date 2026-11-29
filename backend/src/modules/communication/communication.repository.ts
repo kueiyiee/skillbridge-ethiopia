@@ -57,10 +57,31 @@ export async function assertDirectContactAllowed(
   senderId: string, senderRole: CommunicationRole, recipientId: string,
 ): Promise<ContactRow> {
   if (senderId === recipientId) throw new MessagingError('You cannot send a message to yourself.', 400);
-  const contacts = await listCommunicationContacts(senderId, senderRole);
-  const recipient = contacts.find((contact) => contact.userId === recipientId);
-  if (!recipient) throw new MessagingError('This recipient is not available for your account or relationship.', 403);
-  return recipient;
+  let sql: string;
+  if (senderRole === 'ADMIN') {
+    sql = `SELECT id AS "userId", "fullName", role, "avatarUrl" FROM users WHERE id = $2 AND "isActive" = true AND "archivedAt" IS NULL`;
+  } else if (senderRole === 'EMPLOYER') {
+    sql = `SELECT candidate.id AS "userId", candidate."fullName", candidate.role, candidate."avatarUrl"
+      FROM job_applications ja JOIN jobs j ON j.id = ja."jobId" AND j."archivedAt" IS NULL
+      JOIN employer_profiles ep ON ep.id = j."employerId" AND ep."archivedAt" IS NULL AND ep."userId" = $1 AND ep."isApproved" = true
+      JOIN job_seeker_profiles jsp ON jsp.id = ja."jobSeekerId"
+      JOIN users candidate ON candidate.id = jsp."userId" AND candidate."isActive" = true AND candidate."archivedAt" IS NULL
+      WHERE candidate.id = $2 AND ja."archivedAt" IS NULL AND ja.status NOT IN ('REJECTED', 'WITHDRAWN')
+      UNION SELECT u.id AS "userId", u."fullName", u.role, u."avatarUrl" FROM users u
+      WHERE u.id = $2 AND u.role = 'ADMIN' AND u."isActive" = true AND u."archivedAt" IS NULL LIMIT 1`;
+  } else {
+    sql = `SELECT employer.id AS "userId", employer."fullName", employer.role, employer."avatarUrl"
+      FROM job_applications ja JOIN job_seeker_profiles jsp ON jsp.id = ja."jobSeekerId" AND jsp."userId" = $1
+      JOIN jobs j ON j.id = ja."jobId" AND j."archivedAt" IS NULL
+      JOIN employer_profiles ep ON ep.id = j."employerId" AND ep."archivedAt" IS NULL AND ep."isApproved" = true
+      JOIN users employer ON employer.id = ep."userId" AND employer."isActive" = true AND employer."archivedAt" IS NULL
+      WHERE employer.id = $2 AND ja."archivedAt" IS NULL
+      UNION SELECT u.id AS "userId", u."fullName", u.role, u."avatarUrl" FROM users u
+      WHERE u.id = $2 AND u.role = 'ADMIN' AND u."isActive" = true AND u."archivedAt" IS NULL LIMIT 1`;
+  }
+  const result = await db.query<ContactRow>(sql, [senderId, recipientId]);
+  if (!result.rows[0]) throw new MessagingError('This recipient is not available for your account or relationship.', 403);
+  return result.rows[0];
 }
 
 export async function listCommunicationInbox(userId: string) {
@@ -175,7 +196,6 @@ export async function sendCommunicationAnnouncement(
         [id, senderId],
       );
     } else {
-      const roleFilter = audience === 'ALL' ? '' : 'AND role = $2';
       const params = audience === 'ALL' ? [id, senderId] : [id, senderId, audience];
       const rolePlaceholder = audience === 'ALL' ? '' : 'AND role = $3';
       await query(
