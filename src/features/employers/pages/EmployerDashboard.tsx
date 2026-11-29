@@ -27,6 +27,7 @@ import { useAuth } from '@/src/app/providers/AuthContext';
 import { api } from '@/src/services/api-client';
 import type { EmployerVerificationDocument } from '@/src/services/api-client';
 import { EmployerMessagesPanel } from '../components/EmployerMessagesPanel';
+import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { CandidateDiscoveryPage } from '../components/CandidateDiscoveryPage';
 import { EmployerReportsPage } from '../components/EmployerReportsPage';
 import { DashboardMetricCard, DashboardPageHeader } from '@/src/components/shared/DashboardPrimitives';
@@ -1088,14 +1089,14 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     if (activeSection === 'interviews') return renderInterviews();
     if (activeSection === 'analytics') return renderAnalytics();
     if (activeSection === 'reports') return <EmployerReportsPage isVerified={Boolean(workspace?.isApproved)} />;
-    if (activeSection === 'messages') return <EmployerMessagesPanel
+    if (activeSection === 'messages') return <div className="space-y-6"><UnifiedCommunicationCenter /><EmployerMessagesPanel
       applications={applications}
       isVerified={Boolean(workspace?.isApproved)}
       onNavigate={onNavigate}
       onReviewVerification={() => selectSection('organization')}
       requestedApplicationId={searchParams.get('applicationId')}
       requestedApplicationIds={searchParams.get('applicationIds')?.split(',').filter(Boolean)}
-    />;
+    /></div>;
     return renderUnavailable();
   };
 
