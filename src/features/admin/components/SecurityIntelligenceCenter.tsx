@@ -136,12 +136,13 @@ export const SecurityIntelligenceCenter: React.FC<SecurityIntelligenceCenterProp
         {!sessionActivity && !sessionActivityError && <p className="p-5 text-xs text-slate-500">Loading recorded sign-in activity…</p>}
         {sessionActivity && sessionActivity.length === 0 && <p className="p-5 text-xs text-slate-500">No device sessions have been recorded yet.</p>}
         {sessionActivity && sessionActivity.length > 0 && <div className="overflow-x-auto"><table className="min-w-full text-left text-xs">
-          <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400"><tr><th className="px-4 py-3">Account</th><th className="px-4 py-3">Device / Browser</th><th className="px-4 py-3">Masked IP</th><th className="px-4 py-3">Signed in</th><th className="px-4 py-3">Status</th></tr></thead>
+          <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400"><tr><th className="px-4 py-3">Account</th><th className="px-4 py-3">Device / Browser</th><th className="px-4 py-3">Masked IP</th><th className="px-4 py-3">Signed in</th><th className="px-4 py-3">Last activity</th><th className="px-4 py-3">Status</th></tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{sessionActivity.map((item, index) => <tr key={item.userId + item.createdAt + index}>
             <td className="whitespace-nowrap px-4 py-3"><p className="font-semibold text-slate-900 dark:text-white">{item.fullName}</p><p className="mt-0.5 text-[10px] text-slate-500">{item.email} · {item.role.replaceAll('_', ' ')}</p></td>
             <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">{item.deviceType} · {item.browser}<p className="mt-0.5 text-[10px] text-slate-500">{item.operatingSystem}</p></td>
             <td className="whitespace-nowrap px-4 py-3 font-mono text-slate-600 dark:text-slate-300">{item.ipAddress}</td>
             <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{new Date(item.createdAt).toLocaleString()}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{new Date(item.lastSeenAt).toLocaleString()}</td>
             <td className="whitespace-nowrap px-4 py-3"><span className={item.status === 'ACTIVE' ? 'rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300'}>{item.status}</span></td>
           </tr>)}</tbody>
         </table></div>}
