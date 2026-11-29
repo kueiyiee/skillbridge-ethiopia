@@ -133,7 +133,7 @@ export async function getDirectConversation(userId: string, role: CommunicationR
       m.body, m.subject, m."createdAt", receipt."readAt"
      FROM platform_communications m
      JOIN users sender ON sender.id = m."senderUserId"
-     LEFT JOIN platform_communication_receipts receipt ON receipt."messageId" = m.id AND receipt."userId" = $1
+     LEFT JOIN platform_communication_receipts receipt ON receipt."messageId" = m.id AND receipt."userId" = m."recipientUserId"
      WHERE m.type = 'DIRECT'
        AND ((m."senderUserId" = $1 AND m."recipientUserId" = $2)
          OR (m."senderUserId" = $2 AND m."recipientUserId" = $1))
