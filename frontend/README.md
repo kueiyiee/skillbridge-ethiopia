@@ -29,7 +29,7 @@ Tabs, panels, and sections inside these dashboards are not additional dashboards
 
 ## About the scaffolded files here
 
-This directory records a possible future frontend organization. Its scaffolded files—including `frontend/e2e/*.spec.ts`—are not part of the root build, are excluded from the root TypeScript project, and are not executed by the current CI workflow. In particular, the existing E2E placeholder specs do not exercise a browser or application workflow and must not be reported as test coverage.
+This directory records a possible future frontend organization. Its scaffolded source files are not part of the root build, are excluded from the root TypeScript project, and are not executed by CI. The former placeholder specs under `frontend/e2e/` have been removed. The real browser smoke suite is maintained at `tests/e2e/browser-smoke.test.ts`, runs against the built production SPA, and is executed in CI with Chromium.
 
 Any future migration of the active frontend into this directory requires a separately reviewed migration plan covering Vite entry points, TypeScript configuration, imports, CI, tests, Vercel build settings, and cPanel/Passenger compatibility. Until that migration is approved and completed as one coordinated change, keep all active frontend implementation in root `src/`.
 
