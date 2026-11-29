@@ -34,6 +34,8 @@ services:
         sync: false
       - key: OTP_FROM_EMAIL
         sync: false
+      - key: UPLOAD_STORAGE_DURABLE
+        value: "false"
       - key: CLAMAV_HOST
         sync: false
       - key: CLAMAV_PORT
