@@ -5,6 +5,10 @@ Base path: `/api`. The frontend uses same-origin requests through `src/services/
 Status codes below describe intended handler behavior. Validation failures generally return `400`, missing records `404`, unauthenticated requests `401`/`403`, and unexpected or unavailable database/service operations `500`/`503`.
 
 | `GET /api/auth/mfa` | Authenticated | Returns the current account's TOTP MFA status and remaining recovery-code count. |
+| `GET /api/auth/sessions` | Authenticated account owner | Lists the caller's latest 100 recorded sessions with inferred browser/OS/device class, masked IP, sign-in time, last activity, expiry, and status. |
+| `DELETE /api/auth/sessions/:sessionId` | Authenticated account owner; rate-limited | Revokes one session only when it belongs to the caller. |
+| `DELETE /api/auth/sessions/others` | Authenticated account owner; rate-limited | Revokes the caller's other active recorded sessions while preserving the current session. |
+| `DELETE /api/auth/sessions/all` | Authenticated account owner; rate-limited | Increments account authVersion, invalidates every outstanding session (including pre-registry JWTs), and signs the caller out everywhere. |
 | `POST /api/auth/mfa/totp/enroll` | Authenticated + current password | Creates an encrypted pending TOTP enrollment and returns the one-time setup URI/secret. |
 | `POST /api/auth/mfa/totp/confirm` | Authenticated | Verifies the authenticator code, enables MFA, and returns one-time recovery codes. |
 | `POST /api/auth/mfa/totp/disable` | Authenticated + current password + TOTP | Disables TOTP after password and current authenticator-code verification. |
@@ -116,6 +120,7 @@ All `/api/admin/*` routes require a valid token with `ADMIN` role.
 | `PATCH /api/admin/jobs/:id/moderate` | `ADMIN`, rate-limited | Accepts ACTIVE/PAUSED/CLOSED and a 3-500 character reason; locks the job and writes the status change and audit event atomically. Expired jobs and jobs for unapproved employers cannot be published; deadline editing is available through Data Management. |
 | `GET /api/admin/audit-logs` | `ADMIN` | Supports bounded pagination, search, action-type, and date-range filters; returns selected audit fields and actor identity, never credentials or auth headers. |
 | `GET /api/admin/metrics` | `ADMIN` | Returns real role/status-aware database aggregates. Average match score is `null` when no persisted scores exist; the UI reports `N/A`. |
+| `GET /api/admin/security/sessions?limit=100` | `ADMIN` | Read-only report of the latest 1–250 recorded sign-ins across roles with masked IP addresses; no session tokens or revocation controls are returned. |
 | `GET /api/admin/diagnostics` | `ADMIN` | Returns database health, engine/version, read-only migration-ledger state, table counts, app timestamp, and AI-provider model-access status without credentials. Overall status is degraded when required tables/migrations or a configured provider are unavailable. It provides no mutation/reset operations. |
 
 ## Evaluations
