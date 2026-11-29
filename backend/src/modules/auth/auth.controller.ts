@@ -254,6 +254,9 @@ export async function completeMfaLoginController(req: Request, res: Response) {
     const { token: _token, ...response } = result;
     return res.set('Cache-Control', 'no-store').json({ success: true, ...response });
   } catch (error) {
+    if (error instanceof AuthError && error.statusCode === 401) {
+      try { await recordFailedLoginAttempt(req); } catch { console.error('[auth] Failed MFA audit event could not be persisted.'); }
+    }
     return handleError(res, error);
   }
 }
