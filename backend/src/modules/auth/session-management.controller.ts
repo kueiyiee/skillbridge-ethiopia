@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { listAccountSessions, listPlatformSessionActivity, revokeAccountSession, revokeOtherAccountSessions } from './session-management.service';
+import { listAccountSessions, listPlatformSessionActivity, revokeAccountSession, revokeAllAccountSessions, revokeOtherAccountSessions } from './session-management.service';
 
 const sessionIdSchema = z.string().uuid();
 
@@ -29,6 +29,13 @@ export async function revokeMySessionController(req: Request, res: Response) {
 export async function revokeOtherSessionsController(req: Request, res: Response) {
   try {
     const revokedCount = await revokeOtherAccountSessions(req.user!);
+    return res.set('Cache-Control', 'no-store').json({ success: true, data: { revokedCount } });
+  } catch (error) { return fail(res, error); }
+}
+
+export async function revokeAllSessionsController(req: Request, res: Response) {
+  try {
+    const revokedCount = await revokeAllAccountSessions(req.user!);
     return res.set('Cache-Control', 'no-store').json({ success: true, data: { revokedCount } });
   } catch (error) { return fail(res, error); }
 }
