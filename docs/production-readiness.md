@@ -16,8 +16,10 @@ This document separates code-level checks from operational checks that cannot be
 ## Remaining engineering work
 
 - [ ] Replace the placeholder files in `frontend/e2e/` with real browser tests using a maintained browser automation framework, and run them against an isolated test environment.
-- [x] Add ClamAV TCP INSTREAM scanning before employer verification documents are persisted; production uploads fail closed when the scanner is missing/unavailable and infected files are rejected.\n- [ ] Operate a private, monitored ClamAV service with current signatures, durable quarantine/retention, and incident response; application code alone cannot provision or maintain the scanner host.
-- [x] Add an initial Content-Security-Policy-Report-Only header with current inline theme and Google Fonts allowances.\n- [ ] Collect and review real browser CSP reports; remove unsafe inline allowances using nonce/hash-based script policy, then enforce CSP only after validation.
+- [x] Add ClamAV TCP INSTREAM scanning before employer verification documents are persisted; production uploads fail closed when the scanner is missing/unavailable and infected files are rejected.
+- [ ] Operate a private, monitored ClamAV service with current signatures, durable quarantine/retention, and incident response; application code alone cannot provision or maintain the scanner host.
+- [x] Add an initial Content-Security-Policy-Report-Only header with current inline theme and Google Fonts allowances.
+- [ ] Collect and review real browser CSP reports; remove unsafe inline allowances using nonce/hash-based script policy, then enforce CSP only after validation.
 - [ ] Review remaining in-memory feature rate limits and decide which need shared MySQL storage based on deployment topology and abuse impact.
 - [ ] Add upload retention, storage-capacity monitoring, backup, restore, and orphan-file reconciliation procedures.
 - [ ] Add route-level pagination/filtering where API inventory documents current unbounded collections.
