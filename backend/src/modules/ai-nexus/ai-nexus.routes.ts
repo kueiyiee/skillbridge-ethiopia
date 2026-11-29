@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { authenticateToken, requireRole } from '../../middleware/auth';
 import { requireVerifiedEmployer } from '../../middleware/verified-employer';
@@ -15,6 +16,7 @@ import {
 
 const router = Router();
 const generationLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-ai-generation-feature:'),
   windowMs: 60 * 60 * 1000,
   limit: 20,
   keyGenerator: (req) => req.user?.userId ?? ipKeyGenerator(req.ip ?? 'unknown'),
