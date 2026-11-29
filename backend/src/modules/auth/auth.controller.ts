@@ -29,7 +29,7 @@ import {
 } from './email-verification.service';
 import { assertEmailDeliveryConfigured, sendVerificationEmail } from './auth.email';
 import { beginAuthenticatorEnrollment, confirmAuthenticatorEnrollment, disableAuthenticatorMfa, getAuthenticatorMfaStatus } from './mfa.service';
-import { recordAuthenticatedSession, revokeAccountSession } from './session-management.service';
+import { recordAuthenticatedSession, recordFailedLoginAttempt, revokeAccountSession } from './session-management.service';
 
 function requestId(req: Request): string {
   return String(req.headers['x-request-id'] ?? '');
@@ -237,6 +237,9 @@ export async function loginController(req: Request, res: Response) {
     const { token: _token, ...response } = result;
     return res.set('Cache-Control', 'no-store').json({ success: true, ...response });
   } catch (error) {
+    if (error instanceof AuthError && error.statusCode === 401) {
+      try { await recordFailedLoginAttempt(req); } catch { console.error('[auth] Failed sign-in audit event could not be persisted.'); }
+    }
     return handleError(res, error);
   }
 }
