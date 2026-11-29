@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import { rateLimit } from 'express-rate-limit';
 import { authenticateToken, requireRole } from '../../middleware/auth';
 import {
@@ -34,6 +35,7 @@ import {
 
 const router = Router();
 const governanceMutationLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-admin-governance:'),
   windowMs: 15 * 60 * 1000,
   limit: 30,
   standardHeaders: 'draft-8',
@@ -41,6 +43,7 @@ const governanceMutationLimit = rateLimit({
   message: { success: false, error: 'Too many governance changes. Please try again later.' },
 });
 const reportExportLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-admin-report-export:'),
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: 'draft-8',
@@ -48,6 +51,7 @@ const reportExportLimit = rateLimit({
   message: { success: false, error: 'Too many report exports. Please try again later.' },
 });
 const reportPreviewLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-admin-report-preview:'),
   windowMs: 15 * 60 * 1000,
   limit: 30,
   standardHeaders: 'draft-8',

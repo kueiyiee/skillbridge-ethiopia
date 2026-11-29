@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import type { NextFunction, Request, Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { authenticateToken, requireRole } from '../../middleware/auth';
@@ -20,6 +21,7 @@ import {
 const router = Router();
 const employerOnly = [authenticateToken, requireRole('EMPLOYER')];
 const employerReportPreviewLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-employer-report-preview:'),
   windowMs: 15 * 60 * 1000,
   limit: 30,
   standardHeaders: 'draft-8',
@@ -27,6 +29,7 @@ const employerReportPreviewLimit = rateLimit({
   message: { success: false, error: 'Too many report previews. Please try again later.' },
 });
 const employerReportExportLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-employer-report-export:'),
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: 'draft-8',

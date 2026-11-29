@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { authenticateToken, requireRole } from '../../middleware/auth';
 import {
@@ -19,6 +20,7 @@ import {
 
 const router = Router();
 const skillAssessmentSubmissionLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-skill-assessment-submit:'),
   windowMs: 15 * 60 * 1000,
   limit: 5,
   keyGenerator: (req) => req.user?.userId ?? ipKeyGenerator(req.ip ?? 'unknown'),

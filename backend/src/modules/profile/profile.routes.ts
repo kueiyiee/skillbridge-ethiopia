@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import { rateLimit } from 'express-rate-limit';
 import { authenticateToken } from '../../middleware/auth';
 import {
@@ -10,7 +11,7 @@ import {
 } from './profile.controller';
 
 const router = Router();
-const uploadLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false });
+const uploadLimit = rateLimit({ store: createMysqlRateLimitStore('mysql-profile-image-upload:'), windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false });
 
 router.get('/media/:filename', authenticateToken, getProfileMediaController);
 router.use(authenticateToken);

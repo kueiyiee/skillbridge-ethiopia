@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { db } from '../../infrastructure/database/drizzle';
+import { isDurableUploadStorageConfigured } from '../../config/upload-storage';
 import type { AuthActor } from '../auth/auth.types';
+import { MalwareScanError, scanBufferWithClamAv } from './malware-scanner';
 import type {
   EmployerVerificationDocumentCategory,
   EmployerVerificationDocumentReview,
@@ -98,7 +100,18 @@ function audit(
 }
 
 export async function uploadEmployerVerificationDocument(actor: AuthActor, payload: DocumentPayload) {
+  if (!isDurableUploadStorageConfigured()) {
+    throw new VerificationDocumentError('Employer document uploads are temporarily disabled until durable storage is configured.', 503);
+  }
   const { bytes, extension } = decodeDocument(payload);
+  try {
+    await scanBufferWithClamAv(bytes);
+  } catch (error) {
+    if (error instanceof MalwareScanError) {
+      throw new VerificationDocumentError(error.message, error.statusCode);
+    }
+    throw new VerificationDocumentError('The document could not be scanned safely. Uploads are temporarily unavailable.', 503);
+  }
   const storageKey = `${randomUUID()}.${extension}`;
   const storagePath = path.join(verificationDocumentDirectory(), storageKey);
   await mkdir(verificationDocumentDirectory(), { recursive: true, mode: 0o700 });

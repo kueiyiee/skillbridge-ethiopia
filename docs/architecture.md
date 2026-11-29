@@ -70,9 +70,9 @@ The optional Python `ml_service/` directory is an experimental/future extension.
 
 ## 8. Document storage
 
-Employer verification documents are written to a private directory outside the public `dist/` static tree. The backend validates base64 encoding, maximum size, file signature, and declared content type, stores random filenames with restrictive file permissions, and serves documents through authenticated admin endpoints with no-store and content-security headers.
+Employer verification documents are written to a private directory outside the public `dist/` static tree. The backend validates base64 encoding, maximum size, file signature, and declared content type, then streams the bytes to a configured ClamAV daemon using TCP INSTREAM before writing random filenames with restrictive file permissions. Documents are served only through authenticated admin endpoints with no-store and sandbox content-security headers. Production uploads fail closed if ClamAV is not configured/reachable or if the operator has not explicitly confirmed durable storage with `UPLOAD_STORAGE_DURABLE=true`.
 
-This is not equivalent to malware scanning. No antivirus/Content Disarm and Reconstruction integration is currently configured. Before accepting production uploads at scale, add a managed malware-scanning/quarantine workflow and operational retention/backup controls.
+ClamAV is a detection layer, not a guarantee against every malicious or novel file. The operator must keep signatures current, monitor the private scanner, and define quarantine/retention and incident-response procedures. Render's blueprint defaults durable uploads to disabled because its default filesystem is ephemeral. Enable uploads only after persistent storage or a durable object-storage adapter has been configured and tested across redeploys. Profile-image uploads use the same durability gate.
 
 ## 9. Architecture rules
 

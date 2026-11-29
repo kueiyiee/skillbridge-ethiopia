@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { authenticateToken, requireRole } from '../../middleware/auth';
 import { requireVerifiedEmployer } from '../../middleware/verified-employer';
@@ -13,6 +14,7 @@ import {
 
 const router = Router();
 const employerMessageLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-employer-message:'),
   windowMs: 15 * 60 * 1000,
   limit: 60,
   keyGenerator: (req) => req.user?.userId ?? ipKeyGenerator(req.ip ?? 'unknown'),
@@ -21,6 +23,7 @@ const employerMessageLimit = rateLimit({
   message: { success: false, error: 'Employer messaging is temporarily rate limited. Please try again later.' },
 });
 const employerBulkMessageLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-employer-bulk-message:'),
   windowMs: 60 * 60 * 1000,
   limit: 10,
   keyGenerator: (req) => req.user?.userId ?? ipKeyGenerator(req.ip ?? 'unknown'),

@@ -9,16 +9,20 @@ This document separates code-level checks from operational checks that cannot be
 - [x] Startup checks required configuration and database connectivity; it does not run migrations or seed data.
 - [x] Authentication, role checks, employer verification gates, request validation, and audit workflows are implemented in backend modules.
 - [x] Security response headers are applied centrally; HSTS is emitted only for secure production requests.
-- [x] Shared MySQL rate limiting covers login, password recovery, registration, AI requests, password changes, email verification, and employer verification document uploads.
-- [x] Employer verification documents are size/type/signature checked, stored outside the public static directory, and served through authenticated admin routes.
+- [x] Shared MySQL rate limiting covers global authentication/AI gates plus admin governance, profile-image uploads, AI generation, employer messaging/report exports, candidate assessments, public report verification, and employer document review/upload limits.
+- [x] Employer verification documents are size/type/signature checked, malware-scanned before persistence, stored outside the public static directory, and served through authenticated admin routes.
 - [x] CI runs dependency audit, unit tests, TypeScript validation, frontend/server builds, and isolated MySQL integration tests.
 
 ## Remaining engineering work
 
-- [ ] Replace the placeholder files in `frontend/e2e/` with real browser tests using a maintained browser automation framework, and run them against an isolated test environment.
-- [ ] Add malware scanning/quarantine for uploaded business documents before admin access; file signature checks do not detect malware.
-- [ ] Inventory inline scripts, fonts, image/API origins, and provider endpoints; add CSP in report-only mode, resolve violations, then enforce a nonce/hash-based policy.
-- [ ] Review remaining in-memory feature rate limits and decide which need shared MySQL storage based on deployment topology and abuse impact.
+- [x] Remove inactive placeholder E2E specs and add a real Chromium browser smoke test against the production build; CI verifies unauthenticated direct navigation to all three role-dashboard routes redirects to the sign-in form.
+- [ ] Expand browser coverage to registration, login/MFA, jobs, applications, messaging, employer verification, and admin workflows using isolated test accounts and API fixtures.
+- [x] Add ClamAV TCP INSTREAM scanning before employer verification documents are persisted; production uploads fail closed when the scanner is missing/unavailable and infected files are rejected.
+- [ ] Operate a private, monitored ClamAV service with current signatures, durable quarantine/retention, and incident response; application code alone cannot provision or maintain the scanner host.
+- [x] Add an initial Content-Security-Policy-Report-Only header with current inline theme and Google Fonts allowances.
+- [ ] Collect and review real browser CSP reports; remove unsafe inline allowances using nonce/hash-based script policy, then enforce CSP only after validation.
+- [x] Move feature-level rate limits from process-local memory to the shared MySQL store so limits are consistent across API instances.
+- [x] Fail closed for production profile-image and employer-document uploads unless the operator explicitly confirms durable storage via UPLOAD_STORAGE_DURABLE=true. Render defaults to false until a persistent disk/object storage is configured.
 - [ ] Add upload retention, storage-capacity monitoring, backup, restore, and orphan-file reconciliation procedures.
 - [ ] Add route-level pagination/filtering where API inventory documents current unbounded collections.
 - [ ] Add production-grade observability: error aggregation, uptime/latency alerts, database connection/pool metrics, and AI provider failure metrics.
