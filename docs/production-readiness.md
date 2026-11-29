@@ -15,7 +15,8 @@ This document separates code-level checks from operational checks that cannot be
 
 ## Remaining engineering work
 
-- [x] Remove inactive placeholder E2E specs and add a real Chromium browser smoke test against the production build; CI verifies unauthenticated direct navigation to all three role-dashboard routes redirects to the sign-in form.\n- [ ] Expand browser coverage to registration, login/MFA, jobs, applications, messaging, employer verification, and admin workflows using isolated test accounts and API fixtures.
+- [x] Remove inactive placeholder E2E specs and add a real Chromium browser smoke test against the production build; CI verifies unauthenticated direct navigation to all three role-dashboard routes redirects to the sign-in form.
+- [ ] Expand browser coverage to registration, login/MFA, jobs, applications, messaging, employer verification, and admin workflows using isolated test accounts and API fixtures.
 - [x] Add ClamAV TCP INSTREAM scanning before employer verification documents are persisted; production uploads fail closed when the scanner is missing/unavailable and infected files are rejected.
 - [ ] Operate a private, monitored ClamAV service with current signatures, durable quarantine/retention, and incident response; application code alone cannot provision or maintain the scanner host.
 - [x] Add an initial Content-Security-Policy-Report-Only header with current inline theme and Google Fonts allowances.
