@@ -43,6 +43,7 @@ test('recent migrations preserve security and feature ordering', () => {
     '20261112000100_verified_report_registry',
     '20261112000200_authenticator_mfa',
     '20261129000100_unified_communications',
+    '20261129000200_auth_session_registry',
   ]);
 });
 
@@ -115,7 +116,7 @@ test('registered recruitment workflow migration adds shortlist/hired stages and 
 });
 test('registered unified communication migration stores role-based messages and per-user receipts', async () => {
   const migrationName = '20261129000100_unified_communications';
-  assert.equal(expectedMigrationNames.at(-1), migrationName);
+  assert.equal(expectedMigrationNames.at(-2), migrationName);
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
     'utf8',
@@ -124,5 +125,20 @@ test('registered unified communication migration stores role-based messages and 
   assert.match(migrationSql, /ENUM\('DIRECT', 'ANNOUNCEMENT'\)/);
   assert.match(migrationSql, /CREATE TABLE `platform_communication_receipts`/);
   assert.match(migrationSql, /PRIMARY KEY \(`messageId`, `userId`\)/);
+  assert.match(migrationSql, /FOREIGN KEY \(`userId`\) REFERENCES `users`/);
+});
+
+test('registered auth session migration persists device metadata and supports remote revocation', async () => {
+  const migrationName = '20261129000200_auth_session_registry';
+  assert.equal(expectedMigrationNames.at(-1), migrationName);
+  const migrationSql = await readFile(
+    new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
+    'utf8',
+  );
+  assert.match(migrationSql, /CREATE TABLE `auth_sessions`/);
+  assert.match(migrationSql, /`sessionId` CHAR\(36\) NOT NULL/);
+  assert.match(migrationSql, /`browser` VARCHAR\(64\) NOT NULL/);
+  assert.match(migrationSql, /`operatingSystem` VARCHAR\(64\) NOT NULL/);
+  assert.match(migrationSql, /`deviceType` VARCHAR\(16\) NOT NULL/);
   assert.match(migrationSql, /FOREIGN KEY \(`userId`\) REFERENCES `users`/);
 });
