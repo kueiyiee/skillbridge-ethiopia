@@ -29,6 +29,10 @@ function describeUserAgent(value: string): SessionMetadata {
   return { browser, operatingSystem, deviceType };
 }
 
+function timestamp(value: Date | string): number {
+  return value instanceof Date ? value.getTime() : Date.parse(value);
+}
+
 function privacySafeIp(ip: string): string {
   if (!ip) return 'Not available';
   const normalized = ip.replace(/^::ffff:/i, '');
@@ -85,7 +89,7 @@ export async function listAccountSessions(actor: AuthActor) {
     lastSeenAt: row.lastSeenAt,
     expiresAt: row.expiresAt,
     isCurrent: row.sessionId === actor.sessionId,
-    status: row.revokedAt ? 'REVOKED' : new Date(row.expiresAt).getTime() <= Date.now() ? 'EXPIRED' : 'ACTIVE',
+    status: row.revokedAt ? 'REVOKED' : timestamp(row.expiresAt) <= Date.now() ? 'EXPIRED' : 'ACTIVE',
     revokedAt: row.revokedAt,
   }));
 }
@@ -98,7 +102,7 @@ export async function revokeAccountSession(actor: AuthActor, sessionId: string):
     );
     const session = selected.rows[0];
     if (!session || session.revokedAt || new Date(session.expiresAt).getTime() <= Date.now()) return false;
-    const expiry = Math.floor(new Date(session.expiresAt).getTime() / 1000);
+    const expiry = Math.floor(timestamp(session.expiresAt) / 1000);
     await query(
       'INSERT INTO auth_token_revocations (tokenId, expiresAt) VALUES ($1, FROM_UNIXTIME($2)) ON DUPLICATE KEY UPDATE tokenId = VALUES(tokenId)',
       [sessionId, expiry]
