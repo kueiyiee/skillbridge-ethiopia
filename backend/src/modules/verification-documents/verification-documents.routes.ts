@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createMysqlRateLimitStore } from '../../middleware/create-mysql-rate-limit-store';
 import { rateLimit } from 'express-rate-limit';
 import { authenticateToken, requireRole } from '../../middleware/auth';
 import { MysqlRateLimitStore } from '../../middleware/mysql-rate-limit-store';
@@ -24,6 +25,7 @@ const employerDocumentUploadLimit = rateLimit({
   message: { success: false, error: 'Document upload limit reached. Try again later.' },
 });
 const adminDocumentReviewLimit = rateLimit({
+  store: createMysqlRateLimitStore('mysql-admin-document-review:'),
   windowMs: 15 * 60 * 1000,
   limit: 60,
   standardHeaders: 'draft-8',
