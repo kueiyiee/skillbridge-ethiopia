@@ -9,7 +9,7 @@ const messageLimit = rateLimit({
   store: createMysqlRateLimitStore('mysql-platform-communication:'),
   windowMs: 15 * 60 * 1000,
   limit: 80,
-  keyGenerator: (req) => req.user?.userId ?? req.ip,
+  keyGenerator: (req) => req.user?.userId ?? req.ip ?? 'unknown',
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { success: false, error: 'Messaging is temporarily rate limited. Please try again later.' },
