@@ -21,6 +21,7 @@ import {
   confirmMfaEnrollmentController,
   disableMfaController,
 } from './auth.controller';
+import { listMySessionsController, revokeMySessionController, revokeOtherSessionsController } from './session-management.controller';
 import {
   forgotPasswordController,
   resendPasswordResetController,
@@ -82,6 +83,9 @@ router.post('/email-verification/request', emailVerificationLimit, requestEmailV
 router.post('/email-verification/resend', emailVerificationLimit, resendEmailVerificationController);
 router.post('/email-verification/verify', emailCodeAttemptLimit, verifyEmailController);
 router.get('/mfa', authenticateToken, mfaStatusController);
+router.get('/sessions', authenticateToken, listMySessionsController);
+router.delete('/sessions/others', authenticateToken, passwordChangeLimit, revokeOtherSessionsController);
+router.delete('/sessions/:sessionId', authenticateToken, passwordChangeLimit, revokeMySessionController);
 router.post('/mfa/totp/enroll', passwordChangeLimit, authenticateToken, beginMfaEnrollmentController);
 router.post('/mfa/totp/confirm', emailCodeAttemptLimit, authenticateToken, confirmMfaEnrollmentController);
 router.post('/mfa/totp/disable', passwordChangeLimit, authenticateToken, disableMfaController);
