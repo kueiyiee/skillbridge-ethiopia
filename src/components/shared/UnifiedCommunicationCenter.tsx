@@ -111,6 +111,7 @@ export const UnifiedCommunicationCenter: React.FC = () => {
       return;
     }
     let active = true;
+    setConversation(null);
     setLoadingConversation(true);
     api.getDirectCommunication(selectedUserId)
       .then((result) => { if (active) setConversation(result); })
