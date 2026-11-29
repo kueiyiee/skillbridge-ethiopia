@@ -9,7 +9,7 @@ This document separates code-level checks from operational checks that cannot be
 - [x] Startup checks required configuration and database connectivity; it does not run migrations or seed data.
 - [x] Authentication, role checks, employer verification gates, request validation, and audit workflows are implemented in backend modules.
 - [x] Security response headers are applied centrally; HSTS is emitted only for secure production requests.
-- [x] Shared MySQL rate limiting covers login, password recovery, registration, AI requests, password changes, email verification, and employer verification document uploads.
+- [x] Shared MySQL rate limiting covers global authentication/AI gates plus admin governance, profile-image uploads, AI generation, employer messaging/report exports, candidate assessments, public report verification, and employer document review/upload limits.
 - [x] Employer verification documents are size/type/signature checked, malware-scanned before persistence, stored outside the public static directory, and served through authenticated admin routes.
 - [x] CI runs dependency audit, unit tests, TypeScript validation, frontend/server builds, and isolated MySQL integration tests.
 
@@ -20,7 +20,7 @@ This document separates code-level checks from operational checks that cannot be
 - [ ] Operate a private, monitored ClamAV service with current signatures, durable quarantine/retention, and incident response; application code alone cannot provision or maintain the scanner host.
 - [x] Add an initial Content-Security-Policy-Report-Only header with current inline theme and Google Fonts allowances.
 - [ ] Collect and review real browser CSP reports; remove unsafe inline allowances using nonce/hash-based script policy, then enforce CSP only after validation.
-- [ ] Review remaining in-memory feature rate limits and decide which need shared MySQL storage based on deployment topology and abuse impact.
+- [x] Move feature-level rate limits from process-local memory to the shared MySQL store so limits are consistent across API instances.
 - [ ] Add upload retention, storage-capacity monitoring, backup, restore, and orphan-file reconciliation procedures.
 - [ ] Add route-level pagination/filtering where API inventory documents current unbounded collections.
 - [ ] Add production-grade observability: error aggregation, uptime/latency alerts, database connection/pool metrics, and AI provider failure metrics.
