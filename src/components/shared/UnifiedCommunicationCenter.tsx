@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bell, Check, Mail, Plus, RefreshCw, Search, Send, Users } from 'lucide-react';
+import { ArrowLeft, Check, Mail, Plus, RefreshCw, Search, Send, Users } from 'lucide-react';
 import { useAuth } from '@/src/app/providers/AuthContext';
 import {
   api,
@@ -209,7 +209,7 @@ export const UnifiedCommunicationCenter: React.FC = () => {
             {connectionText}
           </span>
           <button type="button" onClick={startDirectCompose} className={primary}><Plus className="h-4 w-4" />New message</button>
-          {canBroadcast && <button type="button" onClick={startBroadcast} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-900"><Bell className="h-4 w-4" />Announcement</button>}
+          {canBroadcast && <button type="button" onClick={startBroadcast} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-900"><Mail className="h-4 w-4" />Announcement</button>}
         </div>
       </header>
 
@@ -242,7 +242,7 @@ export const UnifiedCommunicationCenter: React.FC = () => {
               {inbox.announcements.length === 0 && <p className="px-2 py-3 text-xs text-slate-500">No announcements yet.</p>}
               {inbox.announcements.map((announcement) => (
                 <button key={announcement.id} type="button" onClick={() => { setSelectedAnnouncementId(announcement.id); setSelectedUserId(null); setComposeOpen(false); }} className={`mb-1 flex w-full items-start gap-2 rounded-xl p-3 text-left transition hover:bg-slate-100 dark:hover:bg-slate-900 ${selectedAnnouncementId === announcement.id ? 'bg-slate-100 dark:bg-slate-900' : ''}`}>
-                  <Bell className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
                   <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold text-slate-900 dark:text-white">{announcement.subject}</span>{!announcement.readAt && <span className="h-2 w-2 shrink-0 rounded-full bg-slate-900 dark:bg-white" />}</span><span className="mt-1 block truncate text-[10px] text-slate-500">From {announcement.senderName} · {formatTime(announcement.createdAt)}</span></span>
                 </button>
               ))}
@@ -286,7 +286,7 @@ export const UnifiedCommunicationCenter: React.FC = () => {
             </form>
           ) : selectedAnnouncement ? (
             <article className="flex-1 p-5 sm:p-7">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><Bell className="h-4 w-4" />Platform announcement</div>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><Mail className="h-4 w-4" />Platform announcement</div>
               <h3 className="mt-4 text-xl font-bold text-slate-950 dark:text-white">{selectedAnnouncement.subject}</h3>
               <p className="mt-2 text-xs text-slate-500">From {selectedAnnouncement.senderName} · {roleLabel(selectedAnnouncement.senderRole)} · {formatTime(selectedAnnouncement.createdAt)}</p>
               <div className="mt-6 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700 dark:text-slate-200">{selectedAnnouncement.body}</div>
