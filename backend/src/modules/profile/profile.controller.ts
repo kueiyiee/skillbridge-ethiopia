@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Request, Response } from 'express';
+import { isDurableUploadStorageConfigured } from '../../config/upload-storage';
 import { profileImageSchema, profileUpdateSchema } from './profile.schemas';
 import { getAccountProfile, ProfileConflictError, removeProfileImage, updateAccountProfile, updateProfileImage } from './profile.repository';
 
@@ -58,6 +59,9 @@ export async function updateMyProfileController(req: Request, res: Response) {
 }
 
 export async function uploadMyProfileImageController(req: Request, res: Response) {
+  if (!isDurableUploadStorageConfigured()) {
+    return res.status(503).json({ success: false, error: 'Profile image uploads are temporarily disabled until durable storage is configured.' });
+  }
   const parsed = profileImageSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, error: 'Choose a JPG, PNG, or WebP image under the upload limit.' });
 
