@@ -71,5 +71,5 @@ export function eventsController(req: Request, res: Response) {
   const heartbeat = setInterval(() => {
     if (!res.writableEnded) res.write(': keep-alive\n\n');
   }, 20000);
-  req.on('close', () => { clearInterval(refresh); clearInterval(heartbeat); });
+  res.on('close', () => { clearInterval(refresh); clearInterval(heartbeat); });
 }
