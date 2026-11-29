@@ -30,7 +30,7 @@ test('identifies the actual MySQL-compatible database engine', () => {
 });
 
 test('recent migrations preserve security and feature ordering', () => {
-  assert.deepEqual(expectedMigrationNames.slice(-12), [
+  assert.deepEqual(expectedMigrationNames.slice(-13), [
     '20261022000200_email_otp_verification',
     '20261023000100_shared_login_rate_limits',
     '20261023000200_admin_email_verification',
@@ -87,7 +87,7 @@ test('registered password reset migration adds the auth version required by logi
 
 test('registered application messaging migration stores scoped, readable conversations', async () => {
   const migrationName = '20261025000100_application_messaging';
-  assert.equal(expectedMigrationNames.at(-6), migrationName);
+  assert.equal(expectedMigrationNames.at(-7), migrationName);
 
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
@@ -103,7 +103,7 @@ test('registered application messaging migration stores scoped, readable convers
 
 test('registered recruitment workflow migration adds shortlist/hired stages and private, idempotent batch delivery', async () => {
   const migrationName = '20261025000200_employer_recruitment_workflow';
-  assert.equal(expectedMigrationNames.at(-5), migrationName);
+  assert.equal(expectedMigrationNames.at(-6), migrationName);
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
     'utf8',
