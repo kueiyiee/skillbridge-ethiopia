@@ -48,6 +48,16 @@ function clientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || '';
 }
 
+export async function recordFailedLoginAttempt(req: Request): Promise<void> {
+  const userAgent = String(req.get('user-agent') || '').slice(0, 1024);
+  const metadata = describeUserAgent(userAgent);
+  await db.query(
+    `INSERT INTO platform_audit_logs (id, userId, action, entityType, entityId, details)
+     VALUES ($1, NULL, 'AUTH_LOGIN_FAILED', 'Authentication', NULL, $2)`,
+    [`audit-${randomUUID()}`, `Failed sign-in attempt from ${metadata.browser} on ${metadata.operatingSystem} (${metadata.deviceType}); IP ${privacySafeIp(clientIp(req))}.`]
+  );
+}
+
 export async function recordAuthenticatedSession(token: string, req: Request): Promise<void> {
   const actor = verifyToken(token);
   if (!actor.sessionId || !actor.sessionExpiresAt) throw new Error('Issued token has no session identity.');
