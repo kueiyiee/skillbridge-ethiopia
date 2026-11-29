@@ -34,3 +34,11 @@ services:
         sync: false
       - key: OTP_FROM_EMAIL
         sync: false
+      - key: CLAMAV_HOST
+        sync: false
+      - key: CLAMAV_PORT
+        value: "3310"
+      - key: CLAMAV_TIMEOUT_MS
+        value: "8000"
+      - key: CSP_REPORT_URI
+        sync: false
