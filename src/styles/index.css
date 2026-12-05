@@ -1424,3 +1424,12 @@ button.sb-dashboard-metric:not(:disabled):hover {
     transform: none !important;
   }
 }
+
+/* Desktop public header: the full navigation replaces the compact menu button. */
+@media (min-width: 80rem) {
+  .public-header .public-nav-trigger {
+    display: none !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
