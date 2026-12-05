@@ -13,6 +13,7 @@ import { DashboardMetricCard } from '@/src/components/shared/DashboardPrimitives
 import { CareerParticleField } from '@/src/components/shared/CareerParticleField';
 import { CandidateMessagesPanel } from '../components/CandidateMessagesPanel';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
+import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
 import { 
   User, 
   Briefcase, 
@@ -921,7 +922,13 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
         )}
 
         {/* Tab 3: Saved Bookmarks */}
-        {activeTab === 'messages' && <div className="space-y-6"><UnifiedCommunicationCenter /><CandidateMessagesPanel onNavigate={onNavigate} /></div>}
+        {activeTab === 'messages' && <DashboardMessagingWorkspace
+          initialChannelId="applications"
+          channels={[
+            { id: 'applications', label: 'Application conversations', description: 'Employer messages, application updates, interview invitations and next steps.', content: <CandidateMessagesPanel onNavigate={onNavigate} /> },
+            { id: 'direct', label: 'Direct messages', description: 'Private account-to-account messages and platform announcements.', content: <UnifiedCommunicationCenter /> },
+          ]}
+        />}
 
         {activeTab === 'saved' && (
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors p-6 space-y-4">
