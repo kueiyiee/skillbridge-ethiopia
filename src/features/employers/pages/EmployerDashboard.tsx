@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -28,6 +28,7 @@ import { api } from '@/src/services/api-client';
 import type { EmployerVerificationDocument } from '@/src/services/api-client';
 import { EmployerMessagesPanel } from '../components/EmployerMessagesPanel';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
+import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
 import { CandidateDiscoveryPage } from '../components/CandidateDiscoveryPage';
 import { EmployerReportsPage } from '../components/EmployerReportsPage';
 import { DashboardMetricCard, DashboardPageHeader } from '@/src/components/shared/DashboardPrimitives';
@@ -377,8 +378,10 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [tinNumber, setTinNumber] = useState('');
   const [businessLicenseNo, setBusinessLicenseNo] = useState('');
   const [jobDraft, setJobDraft] = useState(emptyJobDraft);
+  const dashboardLoadRequestId = useRef(0);
 
   const loadData = useCallback(async () => {
+    const requestId = ++dashboardLoadRequestId.current;
     setLoading(true);
     setLoadError(null);
     setApplicationsError(null);
@@ -389,6 +392,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       api.getSkills(),
       api.getEmployerVerificationDocuments(),
     ]);
+    if (requestId !== dashboardLoadRequestId.current) return;
     if (workspaceResult.status === 'fulfilled') {
       setWorkspace(workspaceResult.value as EmployerWorkspace);
       setTinNumber(workspaceResult.value.tinNumber || '');
@@ -410,6 +414,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
         api.getEmployerAnalytics(),
         api.getEmployerMessageThreads(),
       ]);
+      if (requestId !== dashboardLoadRequestId.current) return;
       if (applicationResult.status === 'fulfilled') setApplications(applicationResult.value);
       else setApplicationsError(applicationResult.reason instanceof Error ? applicationResult.reason.message : 'Applications could not be loaded.');
       if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value);
@@ -424,7 +429,10 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     setLoading(false);
   }, []);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    void loadData();
+    return () => { dashboardLoadRequestId.current += 1; };
+  }, [loadData]);
   useEffect(() => {
     localStorage.setItem('skillbridge_employer_sidebar_collapsed', String(sidebarCollapsed));
   }, [sidebarCollapsed]);
@@ -1089,14 +1097,20 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     if (activeSection === 'interviews') return renderInterviews();
     if (activeSection === 'analytics') return renderAnalytics();
     if (activeSection === 'reports') return <EmployerReportsPage isVerified={Boolean(workspace?.isApproved)} />;
-    if (activeSection === 'messages') return <div className="space-y-6"><UnifiedCommunicationCenter /><EmployerMessagesPanel
-      applications={applications}
-      isVerified={Boolean(workspace?.isApproved)}
-      onNavigate={onNavigate}
-      onReviewVerification={() => selectSection('organization')}
-      requestedApplicationId={searchParams.get('applicationId')}
-      requestedApplicationIds={searchParams.get('applicationIds')?.split(',').filter(Boolean)}
-    /></div>;
+    if (activeSection === 'messages') return <DashboardMessagingWorkspace
+      initialChannelId={searchParams.has('applicationId') || searchParams.has('applicationIds') ? 'applications' : 'direct'}
+      channels={[
+        { id: 'direct', label: 'Direct messages', description: 'Private account-to-account messages and platform announcements.', content: <UnifiedCommunicationCenter /> },
+        { id: 'applications', label: 'Applicant conversations', description: 'Candidate messages, interview invitations and recruitment-specific conversations.', content: <EmployerMessagesPanel
+          applications={applications}
+          isVerified={Boolean(workspace?.isApproved)}
+          onNavigate={onNavigate}
+          onReviewVerification={() => selectSection('organization')}
+          requestedApplicationId={searchParams.get('applicationId')}
+          requestedApplicationIds={searchParams.get('applicationIds')?.split(',').filter(Boolean)}
+        /> },
+      ]}
+    />;
     return renderUnavailable();
   };
 

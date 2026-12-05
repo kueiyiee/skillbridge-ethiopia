@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/src/app/providers/AuthContext';
 import { Application, ApplicationStatus, Job, SkillLevel, JobSeekerSkill } from '@/shared/types';
@@ -13,6 +13,7 @@ import { DashboardMetricCard } from '@/src/components/shared/DashboardPrimitives
 import { CareerParticleField } from '@/src/components/shared/CareerParticleField';
 import { CandidateMessagesPanel } from '../components/CandidateMessagesPanel';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
+import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
 import { 
   User, 
   Briefcase, 
@@ -93,6 +94,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
   const [milestoneStorageError, setMilestoneStorageError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<JobSeekerTab>('overview');
+  const dashboardLoadRequestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<DashboardDataSection[]>([]);
   const [savingJobIds, setSavingJobIds] = useState<string[]>([]);
@@ -194,6 +196,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
   const [deleteError, setDeleteError] = useState('');
 
   const loadData = useCallback(async () => {
+    const requestId = ++dashboardLoadRequestId.current;
     setLoading(true);
     setLoadErrors([]);
     const results = await Promise.allSettled([
@@ -203,6 +206,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
       api.getLearningPath(),
       api.getCandidateMessageThreads()
     ]);
+    if (requestId !== dashboardLoadRequestId.current) return;
 
     if (results[0].status === 'fulfilled') setApplications(results[0].value);
     if (results[1].status === 'fulfilled') setSavedJobs(results[1].value);
@@ -230,6 +234,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
       setEditEducationLevel(candidateProfile.educationLevel || '');
       setEditInstitutionName(candidateProfile.institutionName || '');
     }
+    return () => { dashboardLoadRequestId.current += 1; };
   }, [candidateProfile, loadData, user?.fullName]);
 
   const handleEditProfile = async (e: React.FormEvent) => {
@@ -921,7 +926,13 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
         )}
 
         {/* Tab 3: Saved Bookmarks */}
-        {activeTab === 'messages' && <div className="space-y-6"><UnifiedCommunicationCenter /><CandidateMessagesPanel onNavigate={onNavigate} /></div>}
+        {activeTab === 'messages' && <DashboardMessagingWorkspace
+          initialChannelId="applications"
+          channels={[
+            { id: 'applications', label: 'Application conversations', description: 'Employer messages, application updates, interview invitations and next steps.', content: <CandidateMessagesPanel onNavigate={onNavigate} /> },
+            { id: 'direct', label: 'Direct messages', description: 'Private account-to-account messages and platform announcements.', content: <UnifiedCommunicationCenter /> },
+          ]}
+        />}
 
         {activeTab === 'saved' && (
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors p-6 space-y-4">
