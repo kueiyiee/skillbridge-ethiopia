@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { EmployerVerificationDocument } from '@/src/services/api-client';
 
-function VerificationDocumentReviewCard({
+export function VerificationDocumentReviewCard({
   document,
   busy,
   onReview,
