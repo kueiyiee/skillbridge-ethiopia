@@ -39,8 +39,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Regenerate lockfile for patched dependency graph (temporary migration step)
-        run: npm install --package-lock-only --ignore-scripts
       - run: npm ci
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
