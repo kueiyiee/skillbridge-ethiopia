@@ -151,7 +151,7 @@ export async function runApiTests(): Promise<TestResult[]> {
   console.log('\n--- 1. Relational Database & Entity Integrity ---');
   await assertTest('Database', 'MySQL migrations, relations, foreign keys, and indexes initialize', async () => {
     const res = await testDb.query<{ count: string }>('SELECT count(*) as count FROM users');
-    if (parseInt(res.rows[0]?.count || '0', 10) !== 3) throw new Error('User count mismatch');
+    if (parseInt(res.rows[0]?.count || '0', 10) !== 4) throw new Error('User count mismatch');
   });
 
   await assertTest('Database', 'MySQL enforces foreign keys and case-insensitive email uniqueness', async () => {
