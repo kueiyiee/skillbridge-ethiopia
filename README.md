@@ -51,9 +51,9 @@ The email-verification evidence migration adds a nullable verification timestamp
 
 ## System Architecture
 
-The React/Vite single-page application is served separately by Vercel, with `/api/*` requests reverse-proxied to the Express API on Render. The API uses Drizzle ORM and the cPanel-hosted MySQL database. Browser requests remain same-origin so the existing HTTP-only session cookies continue to work. AI provider credentials and integrations are server-side only. The optional `ml_service/` Python code is separate from the main Node.js build and is not part of this production deployment.
+The configured public deployment serves the React/Vite single-page application from Vercel and rewrites `/api/*` requests to the Express API on Render, which connects to the configured MySQL database. The repository also retains a combined cPanel/Passenger profile in which Express can serve the built SPA and API from one Node.js process. These are alternative deployment topologies; use the matching deployment guide and environment settings. Browser API requests remain same-origin through the configured frontend rewrite, preserving HTTP-only session-cookie behavior. AI provider credentials remain server-side. The optional `ml_service/` Python code is not part of the standard Node.js request path or production build.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the component layout and [docs/API_INVENTORY.md](docs/API_INVENTORY.md) for the API surface.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the component layout, [docs/frontend-mvvm.md](docs/frontend-mvvm.md) for frontend architecture and [docs/API_INVENTORY.md](docs/API_INVENTORY.md) for the API surface.
 
 ## Common Commands
 
