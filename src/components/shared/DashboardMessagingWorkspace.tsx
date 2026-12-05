@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 export interface DashboardMessageChannel {
   id: string;
@@ -25,6 +25,11 @@ export const DashboardMessagingWorkspace: React.FC<DashboardMessagingWorkspacePr
     ? initialChannelId!
     : channels[0]?.id ?? '';
   const [activeChannelId, setActiveChannelId] = useState(availableInitialId);
+  useEffect(() => {
+    if (channels.some((channel) => channel.id === initialChannelId)) {
+      setActiveChannelId(initialChannelId!);
+    }
+  }, [initialChannelId, channels]);
   const tabListId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
