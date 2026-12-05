@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/src/app/providers/AuthContext';
 import { Application, ApplicationStatus, Job, SkillLevel, JobSeekerSkill } from '@/shared/types';
@@ -94,6 +94,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
   const [milestoneStorageError, setMilestoneStorageError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<JobSeekerTab>('overview');
+  const dashboardLoadRequestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<DashboardDataSection[]>([]);
   const [savingJobIds, setSavingJobIds] = useState<string[]>([]);
@@ -195,6 +196,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
   const [deleteError, setDeleteError] = useState('');
 
   const loadData = useCallback(async () => {
+    const requestId = ++dashboardLoadRequestId.current;
     setLoading(true);
     setLoadErrors([]);
     const results = await Promise.allSettled([
@@ -204,6 +206,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
       api.getLearningPath(),
       api.getCandidateMessageThreads()
     ]);
+    if (requestId !== dashboardLoadRequestId.current) return;
 
     if (results[0].status === 'fulfilled') setApplications(results[0].value);
     if (results[1].status === 'fulfilled') setSavedJobs(results[1].value);
@@ -231,6 +234,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
       setEditEducationLevel(candidateProfile.educationLevel || '');
       setEditInstitutionName(candidateProfile.institutionName || '');
     }
+    return () => { dashboardLoadRequestId.current += 1; };
   }, [candidateProfile, loadData, user?.fullName]);
 
   const handleEditProfile = async (e: React.FormEvent) => {
