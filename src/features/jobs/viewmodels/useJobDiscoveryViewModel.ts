@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { jobDiscoveryRepository, type JobSearchFilters } from '@/src/features/jobs/models/job-discovery.repository';
+import { normalizeJobSearchFilters } from '@/src/features/jobs/models/job-search.filters';
 import type { Job } from '@/shared/types';
 
 /**
- * ViewModel for the public job-discovery experience.
- *
- * Owns presentation state and asynchronous orchestration while delegating
- * data access to the feature repository. Independent request sequencing prevents stale list or search responses from overwriting newer results.
+ * Presentation state and asynchronous orchestration for public job discovery.
+ * HTTP transport details remain inside the repository/API-client boundary.
  */
 export function useJobDiscoveryViewModel() {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -39,14 +38,12 @@ export function useJobDiscoveryViewModel() {
     void refreshJobs();
     return () => {
       jobsRequestSequence.current += 1;
+      searchRequestSequence.current += 1;
     };
   }, [refreshJobs]);
 
   const searchJobs = useCallback(async (input: JobSearchFilters): Promise<boolean> => {
-    const filters: JobSearchFilters = {
-      q: input.q?.trim() || undefined,
-      city: input.city && input.city !== 'All' ? input.city : undefined,
-    };
+    const filters = normalizeJobSearchFilters(input) ?? {};
     const requestId = ++searchRequestSequence.current;
     setSearchParams(filters);
     setSearchResults(null);
