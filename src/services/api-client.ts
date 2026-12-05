@@ -717,7 +717,7 @@ export const api = {
     if (params?.city) query.set('city', params.city);
     if (params?.type) query.set('type', params.type);
     if (params?.skill) query.set('skill', params.skill);
-    if (params?.minSalary) query.set('minSalary', params.minSalary.toString());
+    if (params?.minSalary !== undefined) query.set('minSalary', params.minSalary.toString());
 
     const res = await fetch(`/api/jobs?${query.toString()}`, {
       headers: getHeaders(false)
