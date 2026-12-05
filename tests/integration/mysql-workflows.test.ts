@@ -25,6 +25,9 @@ import { randomUUID } from 'node:crypto';
 import { migrateDatabase } from '../../backend/src/infrastructure/database/migrate';
 import { candidateSearchSchema } from '../../backend/src/modules/employers/employers.schemas';
 import { getEmployerReport, searchDiscoverableCandidates } from '../../backend/src/modules/employers/employers.repository';
+import { updateEmployerApplicationStatus } from '../../backend/src/modules/employers/employers.service';
+import { EmployerError } from '../../backend/src/modules/employers/employers.errors';
+import { requireRole } from '../../backend/src/middleware/auth';
 import { 
   accountUpdateSchema,
   aiSkillAdvisorSchema,
@@ -74,7 +77,7 @@ async function createTestDatabase() {
   await db.init();
   await db.query(
     'DELETE FROM users WHERE id IN ($1, $2, $3, $4, $5)',
-    ['usr-c1', 'usr-e1', 'usr-a1', 'usr-del-1', 'usr-rollback-check'],
+    ['usr-c1', 'usr-e1', 'usr-e2', 'usr-a1', 'usr-del-1', 'usr-rollback-check'],
   );
 
   return {
@@ -124,6 +127,7 @@ export async function runApiTests(): Promise<TestResult[]> {
     `INSERT INTO users (id, email, "passwordHash", "fullName", role)
      VALUES ('usr-c1', 'cand@aau.edu.et', $1, 'Yohannes Bekele', 'JOB_SEEKER'),
             ('usr-e1', 'recruiter@ethio.et', $1, 'Sara Tefera', 'EMPLOYER'),
+            ('usr-e2', 'other-recruiter@ethio.et', $1, 'Other Recruiter', 'EMPLOYER'),
             ('usr-a1', 'admin@skillbridge.et', $1, 'Super Admin', 'ADMIN');`,
     [passwordHash]
   );
@@ -133,7 +137,8 @@ export async function runApiTests(): Promise<TestResult[]> {
   );
   await testDb.query(
     `INSERT INTO employer_profiles (id, "userId", "companyName", industry, "isApproved")
-     VALUES ('emp-e1', 'usr-e1', 'Ethio FinTech', 'FinTech', true);`
+     VALUES ('emp-e1', 'usr-e1', 'Ethio FinTech', 'FinTech', true),
+            ('emp-e2', 'usr-e2', 'Other Organisation', 'Technology', true);`
   );
   await testDb.query(
     `INSERT INTO skills (id, name, category, "demandRating")
@@ -349,16 +354,52 @@ export async function runApiTests(): Promise<TestResult[]> {
 
   // CATEGORY 3: ROLE-BASED ACCESS CONTROL (RBAC)
   console.log('\n--- 3. Role-Based Access Control (RBAC) ---');
-  await assertTest('Authorization', 'Job Seekers are blocked from posting jobs (403 rule)', async () => {
-    const candidateRole: string = 'JOB_SEEKER';
-    const requiredRole: string = 'EMPLOYER';
-    if (candidateRole === requiredRole) throw new Error('Candidate permitted to act as Employer');
+  await assertTest('Authorization', 'Job Seekers are rejected by the actual employer-only route guard', async () => {
+    let statusCode = 200;
+    let responseBody: unknown;
+    let nextCalled = false;
+    const response = {
+      status(code: number) { statusCode = code; return this; },
+      json(body: unknown) { responseBody = body; return this; },
+    };
+    requireRole('EMPLOYER')(
+      { user: { userId: 'usr-c1', role: 'JOB_SEEKER' } } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(statusCode, 403);
+    assert.equal(nextCalled, false);
+    assert.match(String((responseBody as { error?: string })?.error), /Access denied/);
   });
 
-  await assertTest('Authorization', 'Employers are blocked from applying for jobs (403 rule)', async () => {
-    const employerRole: string = 'EMPLOYER';
-    const requiredRole: string = 'JOB_SEEKER';
-    if (employerRole === requiredRole) throw new Error('Employer permitted to apply for vacancies');
+  await assertTest('Authorization', 'Employers are rejected by the actual candidate-only route guard', async () => {
+    let statusCode = 200;
+    let nextCalled = false;
+    const response = {
+      status(code: number) { statusCode = code; return this; },
+      json() { return this; },
+    };
+    requireRole('JOB_SEEKER')(
+      { user: { userId: 'usr-e1', role: 'EMPLOYER' } } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(statusCode, 403);
+    assert.equal(nextCalled, false);
+  });
+
+  await assertTest('Authorization', 'Administrators pass the actual admin-only route guard', async () => {
+    let nextCalled = false;
+    const response = {
+      status(code: number) { throw new Error(`Unexpected HTTP ${code}`); },
+      json() { throw new Error('Unexpected authorization response'); },
+    };
+    requireRole('ADMIN')(
+      { user: { userId: 'usr-a1', role: 'ADMIN' } } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(nextCalled, true);
   });
 
   // CATEGORY 4: RECRUITMENT WORKFLOWS & PERSISTENCE
@@ -406,6 +447,21 @@ export async function runApiTests(): Promise<TestResult[]> {
       [testAppId]
     );
     if (updated.rows[0]?.status !== 'TECHNICAL_ASSESSMENT') throw new Error('Application status not updated');
+  });
+
+  await assertTest('Authorization', 'A verified employer cannot change an application owned by another employer', async () => {
+    await assert.rejects(
+      updateEmployerApplicationStatus(testAppId, { userId: 'usr-e2' }, {
+        status: 'REJECTED',
+        statusNotes: 'Cross-tenant authorization test',
+      }),
+      (error: unknown) => error instanceof EmployerError && error.statusCode === 403,
+    );
+    const unchanged = await testDb.query<{ status: string }>(
+      'SELECT status FROM job_applications WHERE id = $1',
+      [testAppId],
+    );
+    assert.equal(unchanged.rows[0]?.status, 'TECHNICAL_ASSESSMENT');
   });
 
   await assertTest('Employer Reporting', 'Candidate discovery and employer report queries return scoped MySQL records', async () => {
