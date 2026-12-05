@@ -14,6 +14,7 @@ This document is an implementation and release checklist, not a claim that the d
 - Only the selected messaging channel is mounted. This prevents both inbox implementations from independently polling/loading while hidden.
 - Preserved the existing application conversation components and APIs; no message data model or backend contract was replaced.
 - Employer deep links containing `applicationId` or `applicationIds` select the applicant-conversation channel so notification navigation continues to reach the intended workflow.
+- Employee and employer dashboard initial-data loaders now use request sequencing and unmount invalidation, preventing stale asynchronous responses from overwriting a newer refresh or updating an unmounted dashboard.
 - Added keyboard navigation for the channel tabs (Left/Right, Home, End), selected-state semantics, tab/panel relationships, and visible focus styling.
 
 ## Dashboard-specific review
