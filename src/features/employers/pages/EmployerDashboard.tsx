@@ -28,6 +28,7 @@ import { api } from '@/src/services/api-client';
 import type { EmployerVerificationDocument } from '@/src/services/api-client';
 import { EmployerMessagesPanel } from '../components/EmployerMessagesPanel';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
+import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
 import { CandidateDiscoveryPage } from '../components/CandidateDiscoveryPage';
 import { EmployerReportsPage } from '../components/EmployerReportsPage';
 import { DashboardMetricCard, DashboardPageHeader } from '@/src/components/shared/DashboardPrimitives';
@@ -1089,14 +1090,20 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     if (activeSection === 'interviews') return renderInterviews();
     if (activeSection === 'analytics') return renderAnalytics();
     if (activeSection === 'reports') return <EmployerReportsPage isVerified={Boolean(workspace?.isApproved)} />;
-    if (activeSection === 'messages') return <div className="space-y-6"><UnifiedCommunicationCenter /><EmployerMessagesPanel
-      applications={applications}
-      isVerified={Boolean(workspace?.isApproved)}
-      onNavigate={onNavigate}
-      onReviewVerification={() => selectSection('organization')}
-      requestedApplicationId={searchParams.get('applicationId')}
-      requestedApplicationIds={searchParams.get('applicationIds')?.split(',').filter(Boolean)}
-    /></div>;
+    if (activeSection === 'messages') return <DashboardMessagingWorkspace
+      initialChannelId={searchParams.has('applicationId') || searchParams.has('applicationIds') ? 'applications' : 'direct'}
+      channels={[
+        { id: 'direct', label: 'Direct messages', description: 'Private account-to-account messages and platform announcements.', content: <UnifiedCommunicationCenter /> },
+        { id: 'applications', label: 'Applicant conversations', description: 'Candidate messages, interview invitations and recruitment-specific conversations.', content: <EmployerMessagesPanel
+          applications={applications}
+          isVerified={Boolean(workspace?.isApproved)}
+          onNavigate={onNavigate}
+          onReviewVerification={() => selectSection('organization')}
+          requestedApplicationId={searchParams.get('applicationId')}
+          requestedApplicationIds={searchParams.get('applicationIds')?.split(',').filter(Boolean)}
+        /> },
+      ]}
+    />;
     return renderUnavailable();
   };
 
