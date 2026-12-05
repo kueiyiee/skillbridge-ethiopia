@@ -1424,3 +1424,12 @@ button.sb-dashboard-metric:not(:disabled):hover {
     transform: none !important;
   }
 }
+
+/* Public-site desktop navigation replaces the compact menu trigger on wide screens.
+   Keep this rule after the component styles so it cannot be overridden by
+   .public-nav-trigger's base display declaration. */
+@media (min-width: 80rem) {
+  .public-header .public-nav-trigger {
+    display: none;
+  }
+}
