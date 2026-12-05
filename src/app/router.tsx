@@ -23,8 +23,8 @@ import { ReportVerificationPage } from '@/src/features/reports/pages/ReportVerif
 import { ForgotPasswordPage, ResetPasswordPage } from '@/src/features/auth/pages/PasswordRecoveryPages';
 import { AccountProfilePage } from '@/src/features/auth/pages/AccountProfilePage';
 import { AiNexusPage } from '@/src/features/ai-nexus/pages/AiNexusPage';
-import { Job, Role } from '@/shared/types';
-import { api } from '@/src/services/api-client';
+import type { Role } from '@/shared/types';
+import { useJobDiscoveryViewModel } from '@/src/features/jobs/viewmodels/useJobDiscoveryViewModel';
 
 export const ROLE_DASHBOARD_PATHS: Record<Role, string> = {
   JOB_SEEKER: '/dashboard/seeker',
@@ -49,13 +49,18 @@ function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { setCurrentRoute } = useAiNexus();
-  const [jobs, setJobs] = React.useState<Job[]>([]);
-  const [jobsLoading, setJobsLoading] = React.useState(true);
-  const [jobsError, setJobsError] = React.useState<string | null>(null);
-  const [searchResults, setSearchResults] = React.useState<Job[] | null>(null);
-  const [searchLoading, setSearchLoading] = React.useState(false);
-  const [searchError, setSearchError] = React.useState<string | null>(null);
-  const [searchParams, setSearchParams] = React.useState<{ q?: string; city?: string }>({});
+  const {
+    jobs,
+    jobsLoading,
+    jobsError,
+    searchResults,
+    searchLoading,
+    searchError,
+    searchParams,
+    refreshJobs,
+    searchJobs,
+    clearSearch,
+  } = useJobDiscoveryViewModel();
 
   const normalizeRoute = React.useCallback((path: string) => {
     const normalized = path === '/' ? 'landing' : path;
@@ -79,22 +84,6 @@ function AppLayout() {
   React.useEffect(() => {
     setCurrentRoute(normalizeRoute(location.pathname));
   }, [location.pathname, normalizeRoute, setCurrentRoute]);
-
-  const refreshJobs = React.useCallback(async () => {
-    setJobsLoading(true);
-    setJobsError(null);
-    try {
-      setJobs(await api.getJobs());
-    } catch {
-      setJobsError('Open opportunities could not be loaded. Please try again.');
-    } finally {
-      setJobsLoading(false);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void refreshJobs();
-  }, [refreshJobs]);
 
   const navigateTo = React.useCallback((page: string, params: Record<string, string> = {}) => {
     const backFrom = `${location.pathname}${location.search}${location.hash}`;
@@ -121,8 +110,7 @@ function AppLayout() {
 
     const target = routeMap[page] || '/';
     if (page === 'jobs' && Object.keys(params).length === 0) {
-      setSearchParams({});
-      setSearchResults(null);
+      clearSearch();
     }
     if (Object.keys(params).length > 0 && page === 'job-detail') {
       navigateInternally(`/jobs/${params.jobId}`);
@@ -150,24 +138,12 @@ function AppLayout() {
       return;
     }
     navigateInternally(target);
-  }, [location.hash, location.pathname, location.search, navigate]);
+  }, [clearSearch, location.hash, location.pathname, location.search, navigate]);
 
   const handleHeroSearch = async (params: { q?: string; city?: string }) => {
-    const filters = {
-      q: params.q?.trim() || undefined,
-      city: params.city && params.city !== 'All' ? params.city : undefined
-    };
-    setSearchParams(filters);
-    setSearchResults(null);
-    setSearchError(null);
-    setSearchLoading(true);
-    try {
-      setSearchResults(await api.getJobs(filters));
+    const succeeded = await searchJobs(params);
+    if (succeeded) {
       navigate('/jobs', { state: { backFrom: `${location.pathname}${location.search}${location.hash}` } });
-    } catch {
-      setSearchError('Job search is temporarily unavailable. Please try again.');
-    } finally {
-      setSearchLoading(false);
     }
   };
 

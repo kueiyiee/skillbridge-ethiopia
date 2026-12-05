@@ -2,15 +2,15 @@
 
 ## Runtime architecture
 
-SKILLBRIDGE is a modular monolith: one Node.js/Express process hosts the REST API and serves the React single-page application. It is not currently a microservices deployment.
+SKILLBRIDGE is a modular monolith at the code and domain level, not a microservices system. The same repository supports two deployment profiles: (1) the documented Vercel frontend + Render Express API + external MySQL topology, and (2) a combined cPanel/Passenger deployment where one Node.js process serves both the API and React single-page application. The active public deployment configuration is described in `vercel.json` and `render.yaml`; the combined profile is maintained for compatible hosting environments.
 
-- **Frontend source:** root `src/` (React 19, Vite, TypeScript, Tailwind CSS).
+- **Frontend source:** root `src/` (React 19, Vite, TypeScript, Tailwind CSS), organised incrementally around MVVM feature boundaries.
 - **Frontend entry files:** root `index.html`, `src/main.tsx`, and `vite.config.ts`.
 - **Backend source:** `backend/src/` (Express, TypeScript, Zod).
 - **Database:** MySQL through Drizzle ORM and mysql2.
 - **Shared contracts:** `shared/types/`.
 - **Operational integration tests:** `tests/integration/`.
-- **Deployment:** `deployment/` and `docs/deployment-cpanel.md`.
+- **Deployment:** `vercel.json`, `render.yaml`, `deployment/`, and the deployment guides under `docs/`.
 
 The `frontend/` directory is a non-runtime architecture blueprint retained for planning. It is not a second frontend application, is excluded from the root TypeScript build, and must not be used as the active source of UI changes unless a deliberate migration is planned.
 
@@ -71,7 +71,7 @@ Passenger deployment/app.js -> generated root server.js
   -> backend startup -> Express serves dist/ and /api
 ```
 
-Keep feature-specific business logic inside its backend module. Controllers should handle HTTP parsing/status codes, services should enforce business rules, and repositories should own persistence queries. Cross-feature infrastructure belongs under `backend/src/infrastructure`; shared HTTP middleware belongs under `backend/src/middleware`. The frontend should call the API through the shared browser API client rather than reaching into backend code.
+Keep feature-specific business logic inside its backend module. Controllers should handle HTTP parsing/status codes, services should enforce business rules, and repositories should own persistence queries. Cross-feature infrastructure belongs under `backend/src/infrastructure`; shared HTTP middleware belongs under `backend/src/middleware`. The frontend uses incremental MVVM: Views render, feature ViewModels own UI state/orchestration, and feature Models/repositories own data-access boundaries. The shared browser API client remains the HTTP transport; the frontend must never reach into backend code. See [docs/frontend-mvvm.md](docs/frontend-mvvm.md).
 
 ## Structural rules
 
@@ -87,8 +87,8 @@ Keep feature-specific business logic inside its backend module. Controllers shou
 
 - Express owns authentication, role/ownership checks, employer verification gates, validation, rate limiting, and response security headers.
 - MySQL owns durable application state, audit history, session revocation, and shared rate-limit counters.
-- Verification documents are stored outside the public static directory with restrictive filesystem permissions and are delivered only through authenticated admin routes. The application currently validates file signatures and size/type; it does **not** perform antivirus/malware scanning.
+- Employer verification documents are stored outside the public static directory with restrictive filesystem permissions, scanned through the configured ClamAV TCP INSTREAM integration before persistence, and delivered only through authenticated admin routes. Production uploads fail closed when scanning or durable storage is not configured; see `docs/architecture.md` and `docs/production-readiness.md`.
 - Production startup checks connectivity; it does not migrate, seed, reset, or silently substitute mock data.
 - The old PostgreSQL database has not been migrated. Keep it backed up and separate from the MySQL application target.
 
-See [docs/architecture.md](docs/architecture.md) for detailed module responsibilities, [docs/API_INVENTORY.md](docs/API_INVENTORY.md) for route behavior, and [docs/production-readiness.md](docs/production-readiness.md) for remaining release gates.
+See [docs/architecture.md](docs/architecture.md) for detailed module responsibilities, [docs/frontend-mvvm.md](docs/frontend-mvvm.md) for the frontend presentation architecture, [docs/API_INVENTORY.md](docs/API_INVENTORY.md) for route behavior, and [docs/production-readiness.md](docs/production-readiness.md) for remaining release gates.

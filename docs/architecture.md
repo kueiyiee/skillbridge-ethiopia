@@ -2,11 +2,11 @@
 
 ## 1. Architecture decision
 
-SKILLBRIDGE is currently a **modular monolith**. A single Node.js process runs the Express REST API and serves the React single-page application. The backend is organized by business feature; the application is not currently deployed as a set of microservices.
+SKILLBRIDGE is a **modular monolith at the code and domain level**, not a microservices system. The repository supports two deployment profiles: the configured split deployment (Vercel frontend, Render Express API, external MySQL) and a combined cPanel/Passenger deployment where Express can serve the React SPA from the same Node.js process. The active public deployment configuration is in `vercel.json` and `render.yaml`; the combined profile is documented separately.
 
 | Layer | Active location | Responsibility |
 |---|---|---|
-| Browser application | `src/` | React pages, feature UI, navigation, state, API client |
+| Browser application | `src/` | React pages, feature UI, navigation, MVVM state/orchestration, API client |
 | HTTP/API composition | `backend/src/app.ts` | Express middleware, rate limits, route mounting, static SPA hosting |
 | API feature modules | `backend/src/modules/` | Routers, controllers, validation, business services, repositories |
 | Cross-cutting backend | `backend/src/middleware/`, `backend/src/services/` | Authentication, request IDs, logging, errors, reusable services |
@@ -20,13 +20,13 @@ SKILLBRIDGE is currently a **modular monolith**. A single Node.js process runs t
 The active frontend is the root `src/` directory. Its main boundaries are:
 
 - `src/app/`: application shell, route composition, and global providers.
-- `src/features/`: feature-owned UI and workflows (auth, candidates, employers, jobs, skills, administration, and AI Nexus).
+- `src/features/`: feature-owned UI and workflows (auth, candidates, employers, jobs, skills, administration, and AI Nexus), organised incrementally using MVVM View, ViewModel and Model/repository boundaries.
 - `src/components/`: reusable visual components and layouts.
 - `src/pages/`: public informational pages.
 - `src/services/`: same-origin HTTP API client.
 - `src/styles/`: global styles and design tokens.
 
-The root `index.html` and `vite.config.ts` are part of the active frontend build. The separate `frontend/` folder is only a future architecture blueprint; it is not built, served, or the place to implement current product changes. Its presence must not be interpreted as a second frontend.
+The root `index.html` and `vite.config.ts` are part of the active frontend build. The separate `frontend/` folder is only a future architecture blueprint; it is not built, served, or the place to implement current product changes. Its presence must not be interpreted as a second frontend. The frontend is being migrated incrementally to MVVM; the job-discovery feature is the reference slice. See [Frontend MVVM Architecture](frontend-mvvm.md) for responsibilities, dependency direction and migration criteria.
 
 ## 3. Backend responsibilities
 
@@ -47,14 +47,15 @@ React feature -> src/services API client -> same-origin /api
   -> feature service / policy -> repository -> Drizzle adapter -> MySQL
 ```
 
-The browser never receives database credentials or AI provider keys. The backend derives user identity and role from the authenticated session; ownership checks must use that server-side identity rather than client-supplied user IDs.
+The frontend MVVM boundary is documented in [frontend-mvvm.md](frontend-mvvm.md). Views render state, ViewModels orchestrate UI workflows, and feature Models/repositories own data access through the shared API transport. The browser never receives database credentials or AI provider keys. The backend derives user identity and role from the authenticated session; ownership checks must use that server-side identity rather than client-supplied user IDs.
 
 ## 5. Runtime and deployment
 
 - Development: root `server.ts` imports `backend/src/server.ts`; Express mounts Vite middleware.
-- Production build: Vite writes the browser assets to `dist/`; esbuild creates root `server.js` and the standalone migration/provisioning bundles.
-- cPanel/Passenger: `deployment/app.js` loads generated root `server.js`.
-- The current build/deployment pipeline intentionally expects root `index.html`, `src/`, `vite.config.ts`, `package.json`, and the compatibility launcher. Moving those paths without migrating the build, tests, and Passenger packaging together would break deployment.
+- Split production: Vercel serves the Vite `dist/` assets and rewrites `/api/*` to the Render Express API; the API connects to the configured external MySQL database.
+- Combined production: Vite writes browser assets to `dist/`; esbuild creates root `server.js` and standalone migration/provisioning bundles; `deployment/app.js` loads `server.js` through cPanel/Passenger and Express serves both the SPA and `/api`.
+- Both profiles share the same backend modules, API contracts and database layer. The deployment guides are alternatives, not simultaneous hosting requirements.
+- The build pipeline expects root `index.html`, `src/`, `vite.config.ts`, `package.json`, and the compatibility launcher. Moving those paths without migrating the build, tests, and Passenger packaging together would break deployment.
 
 ## 6. Database and migration boundaries
 
