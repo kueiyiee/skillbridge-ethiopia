@@ -12,6 +12,7 @@ import { DashboardLayout } from '@/src/components/shared/DashboardLayout';
 import { DashboardMetricCard } from '@/src/components/shared/DashboardPrimitives';
 import { CareerParticleField } from '@/src/components/shared/CareerParticleField';
 import { CandidateMessagesPanel } from '../components/CandidateMessagesPanel';
+import { RecommendationExplanation } from '../components/RecommendationExplanation';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
 import { 
@@ -808,6 +809,14 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
                         </div>
                       </div>
                     </div>
+
+                    <RecommendationExplanation
+                      scoringBreakdown={rec.scoringBreakdown}
+                      experienceAlignment={rec.experienceAlignment}
+                      strengths={rec.strengths}
+                      actionableInsights={rec.actionableInsights}
+                      disclaimer={rec.disclaimer}
+                    />
 
                     {/* Actions */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
