@@ -138,7 +138,7 @@ function AppLayout() {
       return;
     }
     navigateInternally(target);
-  }, [location.hash, location.pathname, location.search, navigate]);
+  }, [clearSearch, location.hash, location.pathname, location.search, navigate]);
 
   const handleHeroSearch = async (params: { q?: string; city?: string }) => {
     const succeeded = await searchJobs(params);
