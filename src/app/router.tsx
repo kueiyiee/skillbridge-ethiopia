@@ -23,7 +23,7 @@ import { ReportVerificationPage } from '@/src/features/reports/pages/ReportVerif
 import { ForgotPasswordPage, ResetPasswordPage } from '@/src/features/auth/pages/PasswordRecoveryPages';
 import { AccountProfilePage } from '@/src/features/auth/pages/AccountProfilePage';
 import { AiNexusPage } from '@/src/features/ai-nexus/pages/AiNexusPage';
-import { Role } from '@/shared/types';
+import type { Role } from '@/shared/types';
 import { useJobDiscoveryViewModel } from '@/src/features/jobs/viewmodels/useJobDiscoveryViewModel';
 
 export const ROLE_DASHBOARD_PATHS: Record<Role, string> = {
