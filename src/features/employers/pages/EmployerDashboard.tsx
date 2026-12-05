@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -378,8 +378,10 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [tinNumber, setTinNumber] = useState('');
   const [businessLicenseNo, setBusinessLicenseNo] = useState('');
   const [jobDraft, setJobDraft] = useState(emptyJobDraft);
+  const dashboardLoadRequestId = useRef(0);
 
   const loadData = useCallback(async () => {
+    const requestId = ++dashboardLoadRequestId.current;
     setLoading(true);
     setLoadError(null);
     setApplicationsError(null);
@@ -390,6 +392,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       api.getSkills(),
       api.getEmployerVerificationDocuments(),
     ]);
+    if (requestId !== dashboardLoadRequestId.current) return;
     if (workspaceResult.status === 'fulfilled') {
       setWorkspace(workspaceResult.value as EmployerWorkspace);
       setTinNumber(workspaceResult.value.tinNumber || '');
@@ -411,6 +414,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
         api.getEmployerAnalytics(),
         api.getEmployerMessageThreads(),
       ]);
+      if (requestId !== dashboardLoadRequestId.current) return;
       if (applicationResult.status === 'fulfilled') setApplications(applicationResult.value);
       else setApplicationsError(applicationResult.reason instanceof Error ? applicationResult.reason.message : 'Applications could not be loaded.');
       if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value);
@@ -425,7 +429,10 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     setLoading(false);
   }, []);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    void loadData();
+    return () => { dashboardLoadRequestId.current += 1; };
+  }, [loadData]);
   useEffect(() => {
     localStorage.setItem('skillbridge_employer_sidebar_collapsed', String(sidebarCollapsed));
   }, [sidebarCollapsed]);
