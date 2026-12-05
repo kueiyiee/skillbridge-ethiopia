@@ -20,7 +20,7 @@ SKILLBRIDGE is currently a **modular monolith**. A single Node.js process runs t
 The active frontend is the root `src/` directory. Its main boundaries are:
 
 - `src/app/`: application shell, route composition, and global providers.
-- `src/features/`: feature-owned UI and workflows (auth, candidates, employers, jobs, skills, administration, and AI Nexus).
+- `src/features/`: feature-owned UI and workflows (auth, candidates, employers, jobs, skills, administration, and AI Nexus), organised incrementally using MVVM View, ViewModel and Model/repository boundaries.
 - `src/components/`: reusable visual components and layouts.
 - `src/pages/`: public informational pages.
 - `src/services/`: same-origin HTTP API client.
@@ -47,7 +47,7 @@ React feature -> src/services API client -> same-origin /api
   -> feature service / policy -> repository -> Drizzle adapter -> MySQL
 ```
 
-The browser never receives database credentials or AI provider keys. The backend derives user identity and role from the authenticated session; ownership checks must use that server-side identity rather than client-supplied user IDs.
+The frontend MVVM boundary is documented in [frontend-mvvm.md](frontend-mvvm.md). Views render state, ViewModels orchestrate UI workflows, and feature Models/repositories own data access through the shared API transport. The browser never receives database credentials or AI provider keys. The backend derives user identity and role from the authenticated session; ownership checks must use that server-side identity rather than client-supplied user IDs.
 
 ## 5. Runtime and deployment
 

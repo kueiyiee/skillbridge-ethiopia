@@ -71,7 +71,7 @@ Passenger deployment/app.js -> generated root server.js
   -> backend startup -> Express serves dist/ and /api
 ```
 
-Keep feature-specific business logic inside its backend module. Controllers should handle HTTP parsing/status codes, services should enforce business rules, and repositories should own persistence queries. Cross-feature infrastructure belongs under `backend/src/infrastructure`; shared HTTP middleware belongs under `backend/src/middleware`. The frontend should call the API through the shared browser API client rather than reaching into backend code.
+Keep feature-specific business logic inside its backend module. Controllers should handle HTTP parsing/status codes, services should enforce business rules, and repositories should own persistence queries. Cross-feature infrastructure belongs under `backend/src/infrastructure`; shared HTTP middleware belongs under `backend/src/middleware`. The frontend uses incremental MVVM: Views render, feature ViewModels own UI state/orchestration, and feature Models/repositories own data-access boundaries. The shared browser API client remains the HTTP transport; the frontend must never reach into backend code. See [docs/frontend-mvvm.md](docs/frontend-mvvm.md).
 
 ## Structural rules
 
