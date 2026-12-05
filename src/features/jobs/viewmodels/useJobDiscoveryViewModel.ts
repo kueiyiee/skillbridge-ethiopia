@@ -6,8 +6,7 @@ import type { Job } from '@/shared/types';
  * ViewModel for the public job-discovery experience.
  *
  * Owns presentation state and asynchronous orchestration while delegating
- * data access to the feature repository. Request sequencing prevents stale
- * responses from overwriting newer searches or refreshes.
+ * data access to the feature repository. Independent request sequencing prevents stale list or search responses from overwriting newer results.
  */
 export function useJobDiscoveryViewModel() {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -17,28 +16,29 @@ export function useJobDiscoveryViewModel() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useState<JobSearchFilters>({});
-  const requestSequence = useRef(0);
+  const jobsRequestSequence = useRef(0);
+  const searchRequestSequence = useRef(0);
 
   const refreshJobs = useCallback(async () => {
-    const requestId = ++requestSequence.current;
+    const requestId = ++jobsRequestSequence.current;
     setJobsLoading(true);
     setJobsError(null);
     try {
       const result = await jobDiscoveryRepository.findAll();
-      if (requestId === requestSequence.current) setJobs(result);
+      if (requestId === jobsRequestSequence.current) setJobs(result);
     } catch {
-      if (requestId === requestSequence.current) {
+      if (requestId === jobsRequestSequence.current) {
         setJobsError('Open opportunities could not be loaded. Please try again.');
       }
     } finally {
-      if (requestId === requestSequence.current) setJobsLoading(false);
+      if (requestId === jobsRequestSequence.current) setJobsLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void refreshJobs();
     return () => {
-      requestSequence.current += 1;
+      jobsRequestSequence.current += 1;
     };
   }, [refreshJobs]);
 
@@ -47,7 +47,7 @@ export function useJobDiscoveryViewModel() {
       q: input.q?.trim() || undefined,
       city: input.city && input.city !== 'All' ? input.city : undefined,
     };
-    const requestId = ++requestSequence.current;
+    const requestId = ++searchRequestSequence.current;
     setSearchParams(filters);
     setSearchResults(null);
     setSearchError(null);
@@ -55,21 +55,21 @@ export function useJobDiscoveryViewModel() {
 
     try {
       const result = await jobDiscoveryRepository.findAll(filters);
-      if (requestId !== requestSequence.current) return false;
+      if (requestId !== searchRequestSequence.current) return false;
       setSearchResults(result);
       return true;
     } catch {
-      if (requestId === requestSequence.current) {
+      if (requestId === searchRequestSequence.current) {
         setSearchError('Job search is temporarily unavailable. Please try again.');
       }
       return false;
     } finally {
-      if (requestId === requestSequence.current) setSearchLoading(false);
+      if (requestId === searchRequestSequence.current) setSearchLoading(false);
     }
   }, []);
 
   const clearSearch = useCallback(() => {
-    requestSequence.current += 1;
+    searchRequestSequence.current += 1;
     setSearchParams({});
     setSearchResults(null);
     setSearchError(null);
