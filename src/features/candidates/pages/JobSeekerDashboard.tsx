@@ -12,6 +12,7 @@ import { DashboardLayout } from '@/src/components/shared/DashboardLayout';
 import { DashboardMetricCard } from '@/src/components/shared/DashboardPrimitives';
 import { CareerParticleField } from '@/src/components/shared/CareerParticleField';
 import { CandidateMessagesPanel } from '../components/CandidateMessagesPanel';
+import { CandidateApplicationTimeline } from '../components/CandidateApplicationTimeline';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
 import { 
@@ -100,6 +101,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
   const [savingJobIds, setSavingJobIds] = useState<string[]>([]);
   const [applicationQuery, setApplicationQuery] = useState('');
   const [applicationStatusFilter, setApplicationStatusFilter] = useState('ALL');
+  const [expandedApplicationTimeline, setExpandedApplicationTimeline] = useState<string | null>(null);
   const [savedQuery, setSavedQuery] = useState('');
   const [skillQuery, setSkillQuery] = useState('');
   const [candidateSkills, setCandidateSkills] = useState<JobSeekerSkill[]>([]);
@@ -876,10 +878,11 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
             ) : (
               <div className="space-y-4">
                 {filteredApplications.map((app) => (
-                  <div
+                  <article
                     key={app.id}
-                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/50"
                   >
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 text-xs text-slate-500">
                         <span className="font-semibold text-slate-800">{app.employerName}</span>
@@ -912,13 +915,30 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
 
                       <button
                         onClick={() => onNavigate('job-detail', { jobId: app.jobId })}
-                        className="p-2 text-slate-400 hover:text-slate-700"
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-slate-300 dark:hover:bg-slate-800"
                         title="View job posting"
+                        aria-label={`View job posting for ${app.jobTitle}`}
                       >
                         <ExternalLink className="w-4 h-4" />
                       </button>
                     </div>
-                  </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        aria-expanded={expandedApplicationTimeline === app.id}
+                        aria-controls={`application-timeline-${app.id}`}
+                        onClick={() => setExpandedApplicationTimeline((current) => current === app.id ? null : app.id)}
+                        className="min-h-10 rounded-lg px-3 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 dark:text-cyan-200 dark:hover:bg-cyan-950/40"
+                      >
+                        {expandedApplicationTimeline === app.id ? 'Hide progress' : 'View application progress'}
+                      </button>
+                    </div>
+                    {expandedApplicationTimeline === app.id && (
+                      <div id={`application-timeline-${app.id}`}>
+                        <CandidateApplicationTimeline applicationId={app.id} appliedAt={app.appliedAt} currentStatus={app.status} />
+                      </div>
+                    )}
+                  </article>
                 ))}
               </div>
             )}
