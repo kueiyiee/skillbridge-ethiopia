@@ -51,11 +51,11 @@ test('candidate comparison labels privacy-restricted profile fields as not share
       applications={[
         candidate('a1', 'Private Candidate', {
           candidateProfileVisibility: 'PRIVATE',
-          candidateHeadline: null,
-          candidateCity: null,
-          candidateEducation: null,
-          candidateExperienceYears: null,
-          candidateSkills: null,
+          candidateHeadline: 'Hidden headline',
+          candidateCity: 'Hidden city',
+          candidateEducation: 'Hidden degree',
+          candidateExperienceYears: 9,
+          candidateSkills: 'Hidden skills',
         }),
         candidate('a2', 'Shared Candidate'),
       ]}
@@ -66,4 +66,21 @@ test('candidate comparison labels privacy-restricted profile fields as not share
   assert.match(markup, /Profile visibility/);
   assert.match(markup, /Not shared/);
   assert.match(markup, /Private/);
+});
+
+test('private profiles never expose profile attributes even if API payload contains them', () => {
+  const markup = renderToStaticMarkup(
+    <CandidateComparisonDialog
+      applications={[
+        candidate('a1', 'Private Candidate', { candidateProfileVisibility: 'PRIVATE' }),
+        candidate('a2', 'Shared Candidate'),
+      ]}
+      onClose={() => undefined}
+    />,
+  );
+  assert.doesNotMatch(markup, /Frontend Developer/);
+  assert.doesNotMatch(markup, /Addis Ababa/);
+  assert.doesNotMatch(markup, /BSc Computer Science/);
+  assert.doesNotMatch(markup, /React, TypeScript/);
+  assert.match(markup, /Not shared/);
 });
