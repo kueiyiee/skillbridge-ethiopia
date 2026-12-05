@@ -1,0 +1,75 @@
+name: Refresh dependency lock
+
+on:
+  push:
+    branches:
+      - refactor/mvvm-architecture-foundation
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-lock-refresh-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh-and-verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: skillbridge_test
+          MYSQL_USER: skillbridge
+          MYSQL_PASSWORD: skillbridge-local
+          MYSQL_ROOT_PASSWORD: local-root-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=skillbridge --password=skillbridge-local"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      CI: true
+      DATABASE_URL: mysql://skillbridge:skillbridge-local@127.0.0.1:3306/skillbridge_test
+      TEST_DATABASE_URL: mysql://skillbridge:skillbridge-local@127.0.0.1:3306/skillbridge_test
+      JWT_SECRET: ci-only-secret-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate the lockfile from declared overrides
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Clean install from the regenerated lockfile
+        run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+      - name: Install Chromium for browser smoke tests
+        id: chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          install-dependencies: true
+      - name: Run browser smoke tests against the production build
+        run: npm run test:e2e
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      - run: npm run build:server
+      - name: Run MySQL integration tests
+        run: npm run test:integration
+      - name: Commit the verified lockfile
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore(deps): regenerate lockfile with patched dependencies"
+            git push
+          fi
