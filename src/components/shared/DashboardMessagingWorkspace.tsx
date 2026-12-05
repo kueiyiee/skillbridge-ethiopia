@@ -26,10 +26,10 @@ export const DashboardMessagingWorkspace: React.FC<DashboardMessagingWorkspacePr
     : channels[0]?.id ?? '';
   const [activeChannelId, setActiveChannelId] = useState(availableInitialId);
   useEffect(() => {
-    if (channels.some((channel) => channel.id === initialChannelId)) {
-      setActiveChannelId(initialChannelId!);
+    if (initialChannelId && initialChannelId === availableInitialId) {
+      setActiveChannelId(initialChannelId);
     }
-  }, [initialChannelId, channels]);
+  }, [initialChannelId, availableInitialId]);
   const tabListId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
