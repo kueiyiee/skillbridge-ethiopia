@@ -1,4 +1,4 @@
-name: Refresh dependency lock
+name: Build verified source archive
 
 on:
   push:
@@ -6,14 +6,14 @@ on:
       - refactor/mvvm-architecture-foundation
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: dependency-lock-refresh-${{ github.ref }}
+  group: verified-source-archive-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  refresh-and-verify:
+  verify-and-package:
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -37,16 +37,11 @@ jobs:
       JWT_SECRET: ci-only-secret-at-least-32-characters
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Regenerate the lockfile from declared overrides
-        run: npm install --package-lock-only --ignore-scripts
-      - name: Clean install from the regenerated lockfile
-        run: npm ci
+      - run: npm ci
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - run: npm test
@@ -64,12 +59,14 @@ jobs:
       - run: npm run build:server
       - name: Run MySQL integration tests
         run: npm run test:integration
-      - name: Commit the verified lockfile
+      - name: Package source tree without generated output or local secrets
         run: |
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore(deps): regenerate lockfile with patched dependencies"
-            git push
-          fi
+          zip -r /tmp/skillbridge-ethiopia-final-year.zip . \
+            -x ".git/*" "node_modules/*" "dist/*" "server.js" "migrate.js" "admin-provision.js" \
+               ".env" ".env.*.local" ".github/workflows/dependency-lock-refresh.yml"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skillbridge-ethiopia-final-year
+          path: /tmp/skillbridge-ethiopia-final-year.zip
+          if-no-files-found: error
+          retention-days: 7
