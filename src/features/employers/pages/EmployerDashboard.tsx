@@ -779,7 +779,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       {showCandidateComparison && <CandidateComparisonDialog
         applications={applications.filter((application) => selectedApplicationIds.includes(application.id))}
         onClose={() => setShowCandidateComparison(false)}
-      />}}
+      />}
       {loading && !applicationsError && <p className="py-10 text-center text-sm text-slate-500" role="status">Loading applications…</p>}
       {applicationsError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert">{applicationsError}<button type="button" onClick={() => void loadData()} className="ml-3 font-bold underline">Retry</button></div>}
       {!loading && !applicationsError && filteredApplications.length === 0 && <EmptyState title={applications.length ? 'No applications match these filters' : 'No applications received yet'} detail={applications.length ? 'Try a different search or application stage.' : 'Applications submitted to your vacancies will appear here. Candidate contact details are shown only when their privacy settings allow it.'} />}
