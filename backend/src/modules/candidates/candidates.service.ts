@@ -115,6 +115,8 @@ export async function getMyRecommendations(actor: CandidateActor) {
         missingSkillsCount: match.missingSkills.length,
         recommendationReason: match.recommendationReason,
         disclaimer: match.disclaimer,
+        strengths: match.strengths,
+        actionableInsights: match.actionableInsights,
         matchedSkills: match.matchedSkills,
         missingSkills: match.missingSkills,
       };
