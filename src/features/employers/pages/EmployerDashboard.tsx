@@ -29,6 +29,7 @@ import type { EmployerVerificationDocument } from '@/src/services/api-client';
 import { EmployerMessagesPanel } from '../components/EmployerMessagesPanel';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
+import { CandidateComparisonDialog } from '../components/CandidateComparisonDialog';
 import { CandidateDiscoveryPage } from '../components/CandidateDiscoveryPage';
 import { EmployerReportsPage } from '../components/EmployerReportsPage';
 import { DashboardMetricCard, DashboardPageHeader } from '@/src/components/shared/DashboardPrimitives';
@@ -358,6 +359,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [applicationQuery, setApplicationQuery] = useState('');
   const [applicationStatusFilter, setApplicationStatusFilter] = useState('');
   const [selectedApplicationIds, setSelectedApplicationIds] = useState<string[]>([]);
+  const [showCandidateComparison, setShowCandidateComparison] = useState(false);
   const [busyApplication, setBusyApplication] = useState<string | null>(null);
   const [busyJob, setBusyJob] = useState<string | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
@@ -768,11 +770,16 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       <div className="grid gap-3 sm:grid-cols-[1fr_240px]"><label className="relative"><span className="sr-only">Search applications</span><Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" /><input className={`${controlClass} pl-9`} value={applicationQuery} onChange={(event) => setApplicationQuery(event.target.value)} placeholder="Search candidate or job" /></label><label><span className="sr-only">Filter applications by stage</span><select className={controlClass} value={applicationStatusFilter} onChange={(event) => setApplicationStatusFilter(event.target.value)}><option value="">All stages</option>{applicationStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}</select></label></div>
       {selectedApplicationIds.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50 p-3 dark:border-cyan-900 dark:bg-cyan-950/30">
         <p className="text-sm font-semibold text-cyan-950 dark:text-cyan-100">{selectedApplicationIds.length} applicant{selectedApplicationIds.length === 1 ? '' : 's'} selected</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={selectedApplicationIds.length < 2 || selectedApplicationIds.length > 4} onClick={() => setShowCandidateComparison(true)} className="min-h-9 rounded-lg border border-cyan-300 px-3 text-xs font-semibold text-cyan-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-cyan-800 dark:text-cyan-100">Compare candidates (2–4)</button>
           <button type="button" onClick={() => messageSelectedApplications(selectedApplicationIds)} className="min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900">Message selected</button>
-          <button type="button" onClick={() => setSelectedApplicationIds([])} className="min-h-9 rounded-lg border border-cyan-300 px-3 text-xs font-semibold text-cyan-950 dark:border-cyan-800 dark:text-cyan-100">Clear</button>
+          <button type="button" onClick={() => { setSelectedApplicationIds([]); setShowCandidateComparison(false); }} className="min-h-9 rounded-lg border border-cyan-300 px-3 text-xs font-semibold text-cyan-950 dark:border-cyan-800 dark:text-cyan-100">Clear</button>
         </div>
-      </div>}
+      </div>
+      {showCandidateComparison && <CandidateComparisonDialog
+        applications={applications.filter((application) => selectedApplicationIds.includes(application.id))}
+        onClose={() => setShowCandidateComparison(false)}
+      />}}
       {loading && !applicationsError && <p className="py-10 text-center text-sm text-slate-500" role="status">Loading applications…</p>}
       {applicationsError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert">{applicationsError}<button type="button" onClick={() => void loadData()} className="ml-3 font-bold underline">Retry</button></div>}
       {!loading && !applicationsError && filteredApplications.length === 0 && <EmptyState title={applications.length ? 'No applications match these filters' : 'No applications received yet'} detail={applications.length ? 'Try a different search or application stage.' : 'Applications submitted to your vacancies will appear here. Candidate contact details are shown only when their privacy settings allow it.'} />}
