@@ -931,6 +931,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
                         <ExternalLink className="w-4 h-4" />
                       </button>
                     </div>
+                    </div>
                     <div className="flex justify-end">
                       <button
                         type="button"
