@@ -50,15 +50,15 @@
 
   --color-background: #ffffff;
   --color-text: #171717;
-  --color-accent: #171717;
+  --color-accent: #0f766e;
   --color-input-background: #ffffff;
   --color-input-text: #171717;
   --color-placeholder: #595959;
   --color-disabled-background: #f5f5f5;
   --color-disabled-text: #595959;
   --color-disabled-border: #a3a3a3;
-  --color-link: #171717;
-  --color-focus-ring: #525252;
+  --color-link: #1d4ed8;
+  --color-focus-ring: #0ea5e9;
   --color-overlay: rgb(10 10 10 / 58%);
   --color-selection-background: #d4d4d4;
   --color-selection-foreground: #171717;
@@ -86,11 +86,11 @@
   --color-border-strong: #767676;
 
   /* Primary actions invert between the two themes. */
-  --color-primary: #111111;
-  --color-primary-hover: #262626;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
   --color-primary-foreground: #ffffff;
-  --color-primary-subtle: #f5f5f5;
-  --color-primary-text: #171717;
+  --color-primary-subtle: #eff6ff;
+  --color-primary-text: #1e3a8a;
   --color-button-primary-background: var(--color-primary);
   --color-button-primary-foreground: var(--color-primary-foreground);
   --color-button-secondary-background: var(--color-surface-secondary);
@@ -116,10 +116,10 @@
   --color-error-bg: var(--color-danger-bg);
   --color-error-border: var(--color-danger-border);
   --color-error-text: var(--color-danger-text);
-  --color-info: #404040;
-  --color-info-bg: #f5f5f5;
-  --color-info-border: #d4d4d4;
-  --color-info-text: #262626;
+  --color-info: #1d4ed8;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #bfdbfe;
+  --color-info-text: #1e40af;
 
   /* Form & Interactive */
   --color-input-bg: var(--color-input-background);
@@ -157,15 +157,15 @@
   --color-background: #0a0a0a;
   --color-text: #ffffff;
   --color-text-muted: #a3a3a3;
-  --color-accent: #ffffff;
+  --color-accent: #5eead4;
   --color-input-background: #181818;
   --color-input-text: #ffffff;
   --color-placeholder: #a3a3a3;
   --color-disabled-background: #202020;
   --color-disabled-text: #d4d4d4;
   --color-disabled-border: #525252;
-  --color-link: #ffffff;
-  --color-focus-ring: #d4d4d4;
+  --color-link: #93c5fd;
+  --color-focus-ring: #38bdf8;
   --color-overlay: rgb(0 0 0 / 82%);
   --color-selection-background: #525252;
   --color-selection-foreground: #ffffff;
@@ -191,11 +191,11 @@
   --color-border-subtle: #262626;
   --color-border-strong: #737373;
 
-  --color-primary: #ffffff;
-  --color-primary-hover: #e5e5e5;
-  --color-primary-foreground: #111111;
-  --color-primary-subtle: #202020;
-  --color-primary-text: #ffffff;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-primary-foreground: #ffffff;
+  --color-primary-subtle: #172554;
+  --color-primary-text: #bfdbfe;
   --color-button-primary-background: var(--color-primary);
   --color-button-primary-foreground: var(--color-primary-foreground);
   --color-button-secondary-background: var(--color-surface-secondary);
@@ -217,10 +217,10 @@
   --color-danger-bg: #2a1414;
   --color-danger-border: #713333;
   --color-danger-text: #fecaca;
-  --color-info: #d4d4d4;
-  --color-info-bg: #202020;
-  --color-info-border: #525252;
-  --color-info-text: #f5f5f5;
+  --color-info: #93c5fd;
+  --color-info-bg: #172554;
+  --color-info-border: #1e40af;
+  --color-info-text: #dbeafe;
 
   /* Form & Interactive */
   --color-input-bg: var(--color-input-background);
@@ -1433,3 +1433,26 @@ button.sb-dashboard-metric:not(:disabled):hover {
     pointer-events: none;
   }
 }
+
+
+/* SKILLBRIDGE brand palette alignment
+   The active brand mark uses royal blue (#1D4ED8) and deep teal (#0F766E).
+   These utility aliases keep older feature screens visually consistent with
+   the shared semantic tokens without changing their component behaviour. */
+.bg-sky-700, .bg-sky-600 { background-color: var(--color-primary); }
+.bg-sky-800 { background-color: var(--color-primary-hover); }
+.text-sky-950, .text-sky-800, .text-sky-700, .text-sky-600 { color: var(--color-brand-blue); }
+.border-sky-700, .border-sky-600 { border-color: var(--color-brand-blue); }
+.ring-sky-700\/10 { --tw-ring-color: color-mix(in srgb, var(--color-brand-blue) 10%, transparent); }
+
+.bg-teal-600, .bg-teal-700 { background-color: #0f766e; }
+.text-teal-700, .text-teal-800, .text-teal-600 { color: var(--color-brand-teal); }
+.border-teal-600, .border-teal-700 { border-color: var(--color-brand-teal); }
+
+[data-theme="dark"] [class~="dark:bg-sky-950"] { background-color: #172554; }
+[data-theme="dark"] [class~="dark:bg-sky-100"] { background-color: #1e3a8a; }
+[data-theme="dark"] [class~="dark:text-sky-300"],
+[data-theme="dark"] [class~="dark:text-sky-200"] { color: var(--color-brand-blue); }
+[data-theme="dark"] [class~="dark:bg-teal-950"] { background-color: #042f2e; }
+[data-theme="dark"] [class~="dark:bg-teal-100"] { background-color: #134e4a; }
+[data-theme="dark"] [class~="dark:text-teal-300"] { color: var(--color-brand-teal); }
