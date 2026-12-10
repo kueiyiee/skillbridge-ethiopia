@@ -1441,7 +1441,7 @@ button.sb-dashboard-metric:not(:disabled):hover {
    the shared semantic tokens without changing their component behaviour. */
 .bg-sky-700, .bg-sky-600 { background-color: var(--color-brand-blue); }
 .bg-sky-800 { background-color: var(--color-primary-hover); }
-.text-sky-800, .text-sky-700, .text-sky-600 { color: var(--color-brand-blue); }
+.text-sky-950, .text-sky-800, .text-sky-700, .text-sky-600 { color: var(--color-brand-blue); }
 .border-sky-700, .border-sky-600 { border-color: var(--color-brand-blue); }
 .ring-sky-700\/10 { --tw-ring-color: color-mix(in srgb, var(--color-brand-blue) 10%, transparent); }
 
@@ -1449,9 +1449,10 @@ button.sb-dashboard-metric:not(:disabled):hover {
 .text-teal-700, .text-teal-800, .text-teal-600 { color: var(--color-brand-teal); }
 .border-teal-600, .border-teal-700 { border-color: var(--color-brand-teal); }
 
-[data-theme="dark"] .bg-sky-950 { background-color: #172554; }
-[data-theme="dark"] .bg-sky-100 { background-color: #1e3a8a; }
-[data-theme="dark"] .text-sky-300, [data-theme="dark"] .text-sky-200 { color: var(--color-brand-blue); }
-[data-theme="dark"] .bg-teal-950 { background-color: #042f2e; }
-[data-theme="dark"] .bg-teal-100 { background-color: #134e4a; }
-[data-theme="dark"] .text-teal-300 { color: var(--color-brand-teal); }
+[data-theme="dark"] [class~="dark:bg-sky-950"] { background-color: #172554; }
+[data-theme="dark"] [class~="dark:bg-sky-100"] { background-color: #1e3a8a; }
+[data-theme="dark"] [class~="dark:text-sky-300"],
+[data-theme="dark"] [class~="dark:text-sky-200"] { color: var(--color-brand-blue); }
+[data-theme="dark"] [class~="dark:bg-teal-950"] { background-color: #042f2e; }
+[data-theme="dark"] [class~="dark:bg-teal-100"] { background-color: #134e4a; }
+[data-theme="dark"] [class~="dark:text-teal-300"] { color: var(--color-brand-teal); }
