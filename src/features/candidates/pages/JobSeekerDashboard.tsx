@@ -12,6 +12,7 @@ import { DashboardLayout } from '@/src/components/shared/DashboardLayout';
 import { DashboardMetricCard } from '@/src/components/shared/DashboardPrimitives';
 import { CareerParticleField } from '@/src/components/shared/CareerParticleField';
 import { CandidateMessagesPanel } from '../components/CandidateMessagesPanel';
+import { CandidateApplicationTimeline } from '../components/CandidateApplicationTimeline';
 import { RecommendationExplanation } from '../components/RecommendationExplanation';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
@@ -101,6 +102,7 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
   const [savingJobIds, setSavingJobIds] = useState<string[]>([]);
   const [applicationQuery, setApplicationQuery] = useState('');
   const [applicationStatusFilter, setApplicationStatusFilter] = useState('ALL');
+  const [expandedApplicationTimeline, setExpandedApplicationTimeline] = useState<string | null>(null);
   const [savedQuery, setSavedQuery] = useState('');
   const [skillQuery, setSkillQuery] = useState('');
   const [candidateSkills, setCandidateSkills] = useState<JobSeekerSkill[]>([]);
@@ -885,49 +887,58 @@ export const JobSeekerDashboard: React.FC<JobSeekerDashboardProps> = ({ onNaviga
             ) : (
               <div className="space-y-4">
                 {filteredApplications.map((app) => (
-                  <div
+                  <article
                     key={app.id}
-                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-900"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <span className="font-semibold text-slate-800">{app.employerName}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>Applied {new Date(app.appliedAt).toLocaleDateString()}</span>
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">{app.employerName}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>Applied {new Date(app.appliedAt).toLocaleDateString()}</span>
+                        </div>
+                        <h3 className="break-words font-heading text-base font-bold text-slate-950 dark:text-white">{app.jobTitle}</h3>
+                        {app.coverNote && <p className="break-words text-xs italic text-slate-600 dark:text-slate-400">"{app.coverNote}"</p>}
                       </div>
 
-                      <h3 className="font-bold text-base text-slate-950 dark:text-white font-heading">
-                        {app.jobTitle}
-                      </h3>
-
-                      {app.coverNote && (
-                        <p className="text-xs text-slate-600 italic">
-                          "{app.coverNote}"
-                        </p>
-                      )}
+                      <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+                        <div className="text-left sm:text-right">
+                          <div className="font-mono text-sm font-bold text-sky-700 dark:text-sky-300">{app.matchScore}% Match</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">Algorithmic fit</div>
+                        </div>
+                        <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          Stage: {app.status.replace('_', ' ')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('job-detail', { jobId: app.jobId })}
+                          className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                          title="View job posting"
+                          aria-label={`View job posting for ${app.jobTitle}`}
+                        >
+                          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-4 self-start sm:self-auto">
-                      <div className="text-right">
-                        <div className="text-sm font-bold text-sky-700 font-mono">
-                          {app.matchScore}% Match
-                        </div>
-                        <div className="text-[10px] text-slate-400">Algorithmic Fit</div>
-                      </div>
-
-                      <div className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800">
-                        Stage: {app.status.replace('_', ' ')}
-                      </div>
-
+                    <div className="mt-3 flex justify-end border-t border-slate-100 pt-3 dark:border-slate-800">
                       <button
-                        onClick={() => onNavigate('job-detail', { jobId: app.jobId })}
-                        className="p-2 text-slate-400 hover:text-slate-700"
-                        title="View job posting"
+                        type="button"
+                        aria-expanded={expandedApplicationTimeline === app.id}
+                        aria-controls={`application-timeline-${app.id}`}
+                        onClick={() => setExpandedApplicationTimeline((current) => current === app.id ? null : app.id)}
+                        className="min-h-10 rounded-lg px-3 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:text-cyan-200 dark:hover:bg-cyan-950/40"
                       >
-                        <ExternalLink className="w-4 h-4" />
+                        {expandedApplicationTimeline === app.id ? 'Hide progress' : 'View application progress'}
                       </button>
                     </div>
-                  </div>
+                    {expandedApplicationTimeline === app.id && (
+                      <div id={`application-timeline-${app.id}`}>
+                        <CandidateApplicationTimeline applicationId={app.id} appliedAt={app.appliedAt} currentStatus={app.status} />
+                      </div>
+                    )}
+                  </article>
                 ))}
               </div>
             )}
