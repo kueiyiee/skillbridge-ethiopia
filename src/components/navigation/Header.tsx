@@ -341,7 +341,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         </div>
 
         {!isDashboardPage && (
-          <nav className="hidden min-w-0 flex-1 items-center justify-start gap-0.5 xl:flex" aria-label="Primary navigation">
+          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 xl:flex" aria-label="Primary navigation">
             {publicNavigation.map(({ page, label }) => {
               const active = isPublicPage && currentPage === page;
               return (
