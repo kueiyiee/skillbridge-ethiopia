@@ -489,6 +489,11 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     setSidebarResizing(false);
   };
   useEffect(() => {
+    const clampSidebar = () => resizeEmployerSidebar(sidebarWidth);
+    window.addEventListener('resize', clampSidebar);
+    return () => window.removeEventListener('resize', clampSidebar);
+  }, [sidebarWidth]);
+  useEffect(() => {
     if (!focusId) return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(focusId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
