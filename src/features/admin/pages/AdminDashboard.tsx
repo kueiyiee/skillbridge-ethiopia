@@ -28,7 +28,6 @@ import {
   User,
   Settings,
   ShieldCheck,
-  Menu,
   MoreVertical,
   X,
   Bot,
