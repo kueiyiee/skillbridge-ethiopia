@@ -9,6 +9,7 @@ import {
   listAdminEmployerVerificationDocumentsController,
   listAdminEmployerVerificationHistoryController,
   listEmployerVerificationDocumentsController,
+  downloadEmployerVerificationDocumentController,
   reviewEmployerVerificationDocumentController,
   uploadEmployerVerificationDocumentController,
 } from './verification-documents.controller';
@@ -35,6 +36,7 @@ const adminDocumentReviewLimit = rateLimit({
 
 employerVerificationDocumentsRouter.use(authenticateToken, requireRole('EMPLOYER'));
 employerVerificationDocumentsRouter.get('/me/verification/documents', listEmployerVerificationDocumentsController);
+employerVerificationDocumentsRouter.get('/me/verification/documents/:documentId/download', downloadEmployerVerificationDocumentController);
 employerVerificationDocumentsRouter.post('/me/verification/documents', employerDocumentUploadLimit, uploadEmployerVerificationDocumentController);
 
 export const adminVerificationDocumentsRouter = Router();

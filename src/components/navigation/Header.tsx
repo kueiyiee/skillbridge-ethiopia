@@ -1,19 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import {
-  Award,
   ArrowRight,
-  Bookmark,
   Briefcase,
-  Clock,
-  Compass,
   HelpCircle,
   Home,
   Info,
   LayoutDashboard,
-  Mail,
   Menu,
-  Shield,
+  MoreVertical,
   Settings,
   Sparkles,
   TrendingUp,
@@ -23,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/src/app/providers/AuthContext';
 import { BrandLogo } from '../shared/BrandLogo';
+import { employerNavigationGroups } from '@/src/features/employers/models/employer-navigation';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { jobSeekerAccountNavigation, jobSeekerWorkspaceNavigation } from './jobSeekerNavigation';
 
@@ -36,6 +33,9 @@ type NavigationItem = {
   label: string;
   icon: LucideIcon;
   params?: Record<string, string>;
+  groupLabel?: string;
+  disabled?: boolean;
+  action?: string;
 };
 
 const publicNavigation: NavigationItem[] = [
@@ -64,7 +64,7 @@ const publicPages = new Set([
 ]);
 
 export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
-  const { user, role, isLoading } = useAuth();
+  const { user, role, isLoading, employerProfile, candidateProfile } = useAuth();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobileDashboardMenu, setIsMobileDashboardMenu] = useState(
@@ -85,18 +85,18 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       icon: Icon,
       ...(tab ? { params: { tab } } : {}),
     }))
-    : role === 'EMPLOYER' ? [
-      { page: 'employer-dashboard', label: 'Overview', icon: LayoutDashboard, params: { section: 'overview' } },
-      { page: 'employer-dashboard', label: 'Organization Profile', icon: Shield, params: { section: 'organization' } },
-      { page: 'employer-dashboard', label: 'Job Management', icon: Briefcase, params: { section: 'jobs' } },
-      { page: 'employer-dashboard', label: 'Applications', icon: User, params: { section: 'applications' } },
-      { page: 'employer-dashboard', label: 'Candidate Discovery', icon: User, params: { section: 'discovery' } },
-      { page: 'employer-dashboard', label: 'Interviews & Shortlisting', icon: Clock, params: { section: 'interviews' } },
-      { page: 'employer-dashboard', label: 'Recruitment Analytics', icon: TrendingUp, params: { section: 'analytics' } },
-      { page: 'employer-dashboard', label: 'Reports & Exports', icon: Info, params: { section: 'reports' } },
-      { page: 'employer-dashboard', label: 'Messages & Notifications', icon: Mail, params: { section: 'messages' } },
-    ] : [];
-  const navigationItems = isDashboardPage ? workspaceNavigation : publicNavigation;
+    : role === 'EMPLOYER' ? employerNavigationGroups.flatMap((group) => group.items.map((item) => ({
+      page: item.section ? 'employer-dashboard' : item.action === 'account-security' ? 'account-security' : item.action === 'organization-settings' ? 'account-profile' : 'contact',
+      label: item.label,
+      icon: item.icon,
+      groupLabel: group.label,
+      disabled: Boolean(item.disabledReason),
+      ...(item.section ? { params: { section: item.section, ...(item.focusId ? { focus: item.focusId } : {}) } } : {}),
+      ...(item.action ? { action: item.action } : {}),
+    }))) : [];
+  const navigationItems: NavigationItem[] = isDashboardPage
+    ? [...workspaceNavigation, ...(role === 'JOB_SEEKER' ? jobSeekerAccountNavigation.map(({ page, label, icon: Icon }) => ({ page: page || 'account-profile', label, icon: Icon, groupLabel: 'Account' })) : [])]
+    : publicNavigation;
   const closeDashboardMenu = () => {
     setIsMenuOpen(false);
     menuButtonRef.current?.focus();
@@ -107,21 +107,15 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       setIsMobileDashboardMenu(false);
       return;
     }
-    const query = window.matchMedia('(max-width: 1023px)');
-    const updateViewport = () => {
-      setIsMobileDashboardMenu(query.matches);
-      setIsMenuOpen(false);
-    };
-    updateViewport();
-    query.addEventListener('change', updateViewport);
-    return () => query.removeEventListener('change', updateViewport);
+    setIsMobileDashboardMenu(true);
+    setIsMenuOpen(false);
   }, [isDashboardPage, isSeekerDashboard]);
 
   useEffect(() => {
     if (!isMenuOpen) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !menuContainerRef.current?.contains(event.target)) {
+      if (event.target instanceof Node && !menuContainerRef.current?.contains(event.target) && !menuPanelRef.current?.contains(event.target)) {
         setIsMenuOpen(false);
       }
     };
@@ -140,7 +134,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
   }, [isMenuOpen, isMobileDashboardMenu]);
 
   useEffect(() => {
-    if (!isMenuOpen || !isMobileDashboardMenu) return;
+    if (!isMenuOpen || (isDashboardPage && !isMobileDashboardMenu)) return;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
@@ -149,14 +143,14 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
   }, [isDashboardPage, isMenuOpen, isMobileDashboardMenu]);
 
   useEffect(() => {
-    if (isMenuOpen && isDashboardPage) {
+    if (isMenuOpen) {
       requestAnimationFrame(() => {
         const firstVisibleControl = Array.from(menuPanelRef.current?.querySelectorAll<HTMLElement>('button') || [])
           .find((element) => element.getClientRects().length > 0);
         firstVisibleControl?.focus();
       });
     }
-  }, [isDashboardPage, isMenuOpen]);
+  }, [isMenuOpen]);
 
   useEffect(() => {
     setIsMenuOpen(false);
@@ -184,57 +178,62 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
 
   const renderDashboardMenu = () => (
     <div className="relative" ref={menuContainerRef}>
-      {isMobileDashboardMenu && (
+      {isDashboardPage && (
         <button
           ref={menuButtonRef}
           type="button"
           onClick={() => {
-            if (window.matchMedia('(min-width: 1024px)').matches) return;
             setIsMenuOpen((open) => !open);
           }}
-          className="public-nav-trigger lg:hidden"
+          className="public-nav-trigger"
           aria-label={isMenuOpen ? 'Close workspace menu' : 'Open workspace menu'}
           aria-expanded={isMenuOpen}
           aria-controls="dashboard-navigation-panel"
         >
-          {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
         </button>
       )}
-      {isMenuOpen && isMobileDashboardMenu && (
-        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-50 bg-slate-950/50 p-0 lg:hidden">
-          <button type="button" className="absolute inset-0 lg:hidden" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
+      {isMenuOpen && isDashboardPage && createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-[100] bg-slate-950/60 p-0">
+          <button type="button" className="absolute inset-0" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
           <nav
             ref={menuPanelRef}
             id="dashboard-navigation-panel"
             onKeyDown={handleDashboardMenuKeyDown}
-            className="public-nav-panel dashboard-mobile-nav absolute inset-y-0 left-0 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-r-2xl border p-3"
+            className="public-nav-panel dashboard-mobile-nav fixed inset-y-0 left-0 z-[101] flex w-[min(21rem,88vw)] flex-col overflow-x-hidden overflow-y-auto rounded-r-2xl border p-3 shadow-2xl"
             aria-label="Workspace navigation"
+            style={{ backgroundColor: "var(--color-surface-elevated)", color: "var(--color-text-primary)", minHeight: "100dvh", paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
           >
             <div className="mb-2 flex items-center justify-between px-3 pb-2 pt-1">
               <p className="public-nav-heading">{isSeekerDashboard ? 'WORKSPACE' : isEmployerDashboard ? 'Employer workspace' : 'Workspace'}</p>
-              <button type="button" onClick={closeDashboardMenu} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden" aria-label="Close workspace menu">
+              <button type="button" onClick={closeDashboardMenu} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Close workspace menu">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <div className="space-y-1">
-              {navigationItems.map(({ page, label, icon: Icon, params }) => {
+              {navigationItems.length === 0 ? <p className="px-3 py-6 text-sm text-slate-500">No workspace pages are available for this account.</p> : navigationItems.map(({ page, label, icon: Icon, params, groupLabel, disabled }, index) => {
                 const currentSection = new URLSearchParams(location.search).get('section') || 'overview';
                 const currentTab = new URLSearchParams(location.search).get('tab') || 'overview';
                 const isActive = page === currentPage
                   && (params?.section ? params.section === currentSection : true)
                   && (params?.tab ? params.tab === currentTab : true);
+                const showGroup = isEmployerDashboard && groupLabel && (index === 0 || navigationItems[index - 1]?.groupLabel !== groupLabel);
                 return (
+                  <React.Fragment key={`${page}-${label}`}>
+                  {showGroup && <p className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{groupLabel}</p>}
                   <button
                     key={`${page}-${label}`}
                     type="button"
+                    disabled={Boolean(disabled)}
                     onClick={() => handleNavigate(page, params)}
-                    className="public-nav-item"
+                    className="public-nav-item min-h-12 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                     aria-current={isActive ? 'page' : undefined}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{label}</span>
                     {isActive && <span className="public-nav-current" aria-hidden="true" />}
                   </button>
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -259,12 +258,13 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </>
             )}
           </nav>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
 
-  const renderPublicMenu = (align: 'left' | 'right') => (
+  const renderPublicMenu = (_align: 'left' | 'right') => (
     <div className="relative" ref={menuContainerRef}>
       <button
         ref={menuButtonRef}
@@ -274,58 +274,87 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
         aria-expanded={isMenuOpen}
         aria-controls="public-navigation-panel"
-        aria-haspopup="true"
+        aria-haspopup="dialog"
       >
         {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
       </button>
-      {isMenuOpen && (
-        <nav id="public-navigation-panel" className={`public-nav-panel absolute top-[calc(100%+0.75rem)] max-h-[calc(100dvh-6rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border p-3 ${align === 'left' ? 'left-0' : 'right-0'}`} aria-label="Main navigation">
-          <p className="public-nav-heading px-3 pb-2 pt-1">Explore SKILLBRIDGE</p>
-          <div className="space-y-1">
-            {publicNavigation.map(({ page, label, icon: Icon }) => {
-              const isActive = isPublicPage && currentPage === page;
-              return <button key={`${page}-${label}`} type="button" onClick={() => handleNavigate(page)} className="public-nav-item" aria-current={isActive ? 'page' : undefined}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{label}</span>{isActive && <span className="public-nav-current" aria-hidden="true" />}</button>;
-            })}
-          </div>
-          {!isLoading && user ? (
-            <>
-              <div className="public-nav-divider" />
-              <p className="public-nav-heading px-3 pb-2">Your account</p>
-              <div className="space-y-1">
-                <button type="button" onClick={() => handleNavigate(accountDashboard.page)} className="public-nav-item"><LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{accountDashboard.label}</span></button>
-                <button type="button" onClick={() => handleNavigate('account-profile')} className="public-nav-item"><Settings className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Settings</span></button>
-              </div>
-            </>
-          ) : !isLoading ? (
-            <>
-              <div className="public-nav-divider" />
-              <p className="public-nav-heading px-3 pb-2">Get started</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => handleNavigate('auth', { mode: 'login' })} className="public-nav-secondary"><User className="h-4 w-4" aria-hidden="true" />Sign In</button>
-                <button type="button" onClick={() => handleNavigate('auth', { mode: 'signup' })} className="public-nav-primary">Create Account<ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
-              </div>
-            </>
-          ) : null}
-          <p className="public-nav-tagline">Bridging Talent to Opportunity Through Verified Skills.</p>
-        </nav>
+      {isMenuOpen && createPortal(
+        <div className="public-mobile-menu-layer" role="dialog" aria-modal="true" aria-label="Main navigation">
+          <button type="button" className="public-mobile-menu-backdrop" aria-label="Close navigation menu" onClick={() => setIsMenuOpen(false)} />
+          <nav
+            ref={menuPanelRef}
+            id="public-navigation-panel"
+            onKeyDown={handleDashboardMenuKeyDown}
+            className="public-nav-panel public-mobile-menu-panel"
+            aria-label="Main navigation"
+          >
+            <div className="mb-2 flex items-center justify-between gap-3 px-2 pb-2 pt-1">
+              <p className="public-nav-heading">Explore SKILLBRIDGE</p>
+              <button type="button" onClick={() => { setIsMenuOpen(false); menuButtonRef.current?.focus(); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Close navigation menu">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              {publicNavigation.map(({ page, label, icon: Icon }) => {
+                const isActive = isPublicPage && currentPage === page;
+                return <button key={`${page}-${label}`} type="button" onClick={() => handleNavigate(page)} className="public-nav-item" aria-current={isActive ? 'page' : undefined}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{label}</span>{isActive && <span className="public-nav-current" aria-hidden="true" />}</button>;
+              })}
+            </div>
+            {!isLoading && user ? (
+              <>
+                <div className="public-nav-divider" />
+                <p className="public-nav-heading px-2 pb-2">Your account</p>
+                <div className="space-y-1">
+                  <button type="button" onClick={() => handleNavigate(accountDashboard.page)} className="public-nav-item"><LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{accountDashboard.label}</span></button>
+                  <button type="button" onClick={() => handleNavigate('account-profile')} className="public-nav-item"><Settings className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Settings</span></button>
+                </div>
+              </>
+            ) : !isLoading ? (
+              <>
+                <div className="public-nav-divider" />
+                <p className="public-nav-heading px-2 pb-2">Get started</p>
+                <div className="public-nav-auth-actions">
+                  <button type="button" onClick={() => handleNavigate('auth', { mode: 'login' })} className="public-nav-secondary"><User className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Sign In</span></button>
+                  <button type="button" onClick={() => handleNavigate('auth', { mode: 'signup' })} className="public-nav-primary"><span>Create Account</span><ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></button>
+                </div>
+              </>
+            ) : null}
+            <p className="public-nav-tagline">Bridging Talent to Opportunity Through Verified Skills.</p>
+          </nav>
+        </div>,
+        document.body
       )}
     </div>
   );
 
   return (
     <header className="public-header sticky top-0 z-40 border-b">
-      <div className="mx-auto flex min-h-16 max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6 xl:gap-6 xl:px-8">
-        <div className="flex min-w-0 shrink-0 items-center gap-2">
-          {isDashboardPage ? renderDashboardMenu() : null}
-          {isDashboardPage && <ThemeSwitcher />}
-          <button
-            type="button"
-            onClick={() => handleNavigate('landing')}
-            className={`flex min-w-0 items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus ${isDashboardPage ? 'lg:hidden' : ''}`}
-            aria-label="SKILLBRIDGE ET home"
-          >
-            <BrandLogo size="md" showSubtitle={false} />
-          </button>
+      <div className="mx-auto flex min-h-14 w-full max-w-screen-2xl items-center gap-4 px-3 py-2 sm:min-h-16 sm:px-6 sm:py-0 xl:px-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-3">
+          {!isDashboardPage && (
+            <button
+              type="button"
+              onClick={() => handleNavigate('landing')}
+              className="flex min-w-0 shrink-0 items-center rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus"
+              aria-label="SKILLBRIDGE ET home"
+            >
+              <BrandLogo size="md" showSubtitle={false} />
+            </button>
+          )}
+          {isDashboardPage && role === 'EMPLOYER' && (
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl sm:h-10 sm:w-10 border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-label="Company logo">
+              {employerProfile?.logoUrl
+                ? <img src={employerProfile.logoUrl} alt="Company logo" className="h-full w-full object-contain p-1" />
+                : <span className="text-sm font-bold text-slate-500">{(employerProfile?.companyName || user?.institutionOrCompany || 'C').trim().slice(0, 1).toUpperCase()}</span>}
+            </div>
+          )}
+          {isDashboardPage && role === 'JOB_SEEKER' && (
+            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full sm:h-10 sm:w-10 border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-label="Job seeker profile picture">
+              {user?.avatarUrl
+                ? <img src={user.avatarUrl} alt="Your profile" className="h-full w-full object-cover" />
+                : <span className="flex h-full w-full items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-200">{(user?.fullName || 'U').trim().slice(0, 1).toUpperCase()}</span>}
+            </div>
+          )}
         </div>
 
         {!isDashboardPage && (
@@ -338,7 +367,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
                   type="button"
                   onClick={() => handleNavigate(page)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${active ? 'bg-app-primary-subtle text-app-primary-text' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}
+                  className={`relative whitespace-nowrap rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${active ? 'bg-app-primary-subtle text-app-primary-text' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}
                 >
                   {label}
                   {active && <span className="absolute inset-x-3 -bottom-[1.15rem] h-0.5 rounded-full bg-app-primary" aria-hidden="true" />}
@@ -348,8 +377,10 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
           </nav>
         )}
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {!isDashboardPage && renderPublicMenu('right')}
+        <div className="public-header-actions flex min-w-0 shrink-0 items-center justify-end gap-2 sm:gap-3">
+          {isDashboardPage && <div className="order-2 sm:order-1">{renderDashboardMenu()}</div>}
+          {!isDashboardPage && <div className="order-1">{<ThemeSwitcher />}</div>}
+          {!isDashboardPage && <div className="order-2">{renderPublicMenu('right')}</div>}
           {!isDashboardPage && !isLoading && (user ? (
             <button
               type="button"
@@ -378,7 +409,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </button>
             </div>
           ))}
-          {!isDashboardPage && <ThemeSwitcher />}
+          {isDashboardPage && <div className="order-1 sm:order-2"><ThemeSwitcher /></div>}
         </div>
       </div>
     </header>

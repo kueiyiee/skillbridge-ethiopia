@@ -1156,6 +1156,18 @@ export const api = {
     return data.data || [];
   },
 
+  async downloadEmployerVerificationDocument(documentId: string): Promise<Blob> {
+    const res = await fetch(`/api/employers/me/verification/documents/${encodeURIComponent(documentId)}/download`, {
+      headers: getHeaders(false),
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      await safeJson(res, 'Document could not be downloaded');
+      throw new Error('Document could not be downloaded.');
+    }
+    return res.blob();
+  },
+
   async uploadEmployerVerificationDocument(payload: {
     category: EmployerVerificationDocument['category'];
     originalFilename: string;
