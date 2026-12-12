@@ -756,11 +756,11 @@ textarea {
 .public-mobile-menu-panel {
   position: fixed;
   z-index: 1;
-  top: max(0.75rem, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 4.25rem);
   right: max(0.75rem, env(safe-area-inset-right));
   width: min(22rem, calc(100vw - 1.5rem));
   max-width: calc(100vw - 1.5rem);
-  max-height: calc(100dvh - max(1.5rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - env(safe-area-inset-top) - 5rem - env(safe-area-inset-bottom));
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -780,6 +780,12 @@ textarea {
 }
 
 @media (min-width: 640px) and (max-width: 1279px) {
+  .public-header-actions {
+    padding-right: 0;
+  }
+}
+
+@media (min-width: 1280px) {
   .public-header-actions {
     padding-right: 0;
   }
