@@ -27,6 +27,7 @@ export type EmployerDashboardSection =
   | 'pipeline'
   | 'interviews'
   | 'document-verification'
+  | 'documents'
   | 'analytics'
   | 'reports'
   | 'messages';
@@ -84,7 +85,7 @@ export const employerNavigationGroups: EmployerNavigationGroup[] = [
         id: 'document-centre',
         label: 'Document Centre',
         icon: FileText,
-        disabledReason: 'Document generation and archiving are not implemented yet.',
+        section: 'documents',
       },
       { id: 'document-verification', label: 'Document Verification', icon: FileText, section: 'document-verification', focusId: 'employer-verification-title' },
       { id: 'messages', label: 'Messages & Notifications', icon: Mail, section: 'messages' },
@@ -120,6 +121,7 @@ export function resolveEmployerDashboardSection(value: string | null): EmployerD
     case 'pipeline':
     case 'interviews':
     case 'document-verification':
+    case 'documents':
     case 'analytics':
     case 'reports':
     case 'messages':
@@ -131,7 +133,7 @@ export function resolveEmployerDashboardSection(value: string | null): EmployerD
 
 export function findEmployerNavigationItem(section: EmployerDashboardSection): (EmployerNavigationItem & { groupLabel: string }) | undefined {
   for (const group of employerNavigationGroups) {
-    const item = group.items.find((candidate) => candidate.section === section);
+    const item = group.items.find((candidate) => candidate.section === section || (section === 'documents' && candidate.id === 'document-centre'));
     if (item) return { ...item, groupLabel: group.label };
   }
   return undefined;
