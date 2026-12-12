@@ -268,7 +268,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         ref={menuButtonRef}
         type="button"
         onClick={() => setIsMenuOpen((open) => !open)}
-        className="public-nav-trigger 2xl:hidden"
+        className="public-nav-trigger xl:hidden"
         aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
         aria-expanded={isMenuOpen}
         aria-controls="public-navigation-panel"
@@ -312,8 +312,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
 
   return (
     <header className="public-header sticky top-0 z-40 border-b">
-      <div className="mx-auto flex min-h-14 w-full max-w-screen-2xl items-center justify-between gap-3 px-3 py-2 sm:min-h-16 sm:px-6 sm:py-0 xl:px-8">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="mx-auto flex min-h-14 w-full max-w-screen-2xl items-center gap-4 px-3 py-2 sm:min-h-16 sm:px-6 sm:py-0 xl:px-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-3">
           {!isDashboardPage && (
             <button
               type="button"
@@ -341,7 +341,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         </div>
 
         {!isDashboardPage && (
-          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 2xl:flex" aria-label="Primary navigation">
+          <nav className="hidden min-w-0 flex-1 items-center justify-start gap-0.5 xl:flex" aria-label="Primary navigation">
             {publicNavigation.map(({ page, label }) => {
               const active = isPublicPage && currentPage === page;
               return (
@@ -350,7 +350,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
                   type="button"
                   onClick={() => handleNavigate(page)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${active ? 'bg-app-primary-subtle text-app-primary-text' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}
+                  className={`relative whitespace-nowrap rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${active ? 'bg-app-primary-subtle text-app-primary-text' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}
                 >
                   {label}
                   {active && <span className="absolute inset-x-3 -bottom-[1.15rem] h-0.5 rounded-full bg-app-primary" aria-hidden="true" />}
