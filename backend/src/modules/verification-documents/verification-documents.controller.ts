@@ -10,6 +10,7 @@ import {
   listAdminEmployerVerificationHistory,
   listAdminEmployerVerificationDocuments,
   listEmployerVerificationDocuments,
+  readEmployerVerificationDocument,
   readAdminVerificationDocument,
   recordAdminVerificationDocumentAccess,
   reviewEmployerVerificationDocument,
@@ -34,6 +35,28 @@ export async function uploadEmployerVerificationDocumentController(req: Request,
   try {
     const document = await uploadEmployerVerificationDocument(req.user!, parsed.data);
     return res.status(201).set('Cache-Control', 'no-store').json({ success: true, data: document });
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+export async function downloadEmployerVerificationDocumentController(req: Request, res: Response) {
+  const documentId = recordIdSchema.safeParse(req.params.documentId);
+  if (!documentId.success) return res.status(400).json({ success: false, error: 'Invalid document identifier.' });
+  try {
+    const document = await readEmployerVerificationDocument(req.user!, documentId.data);
+    if (!document) return res.status(404).set('Cache-Control', 'no-store').json({ success: false, error: 'Document not found.' });
+    const bytes = await getVerifiedDocumentBytes(document.storageKey);
+    const filename = safeDocumentFilename(document.originalFilename);
+    const asciiFilename = filename.replace(/[^\\x20-\\x7e]/g, '_').replace(/["\\\\]/g, '_');
+    return res.set({
+      'Cache-Control': 'private, no-store',
+      'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      'Content-Length': String(bytes.length),
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Content-Type': document.contentType,
+      'X-Content-Type-Options': 'nosniff',
+    }).send(bytes);
   } catch (error) {
     return sendError(res, error);
   }
