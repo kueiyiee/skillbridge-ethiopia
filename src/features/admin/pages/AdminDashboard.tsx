@@ -752,8 +752,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
       <header className="sb-glass sticky top-0 z-30 border-b border-white/60 bg-white/75 shadow-sm shadow-slate-950/[0.03] backdrop-blur-xl dark:border-slate-700/60 dark:bg-[#0b1727]/75">
         <div className="mx-auto flex min-h-[68px] max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <button ref={mobileMenuTriggerRef} type="button" onClick={() => setMobileMenuOpen(true)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white/70 text-slate-700 shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800 md:hidden" aria-label="Open admin navigation" aria-expanded={mobileMenuOpen} aria-controls="admin-mobile-navigation"><Menu className="h-5 w-5" aria-hidden="true" /></button>
-            <div className="md:hidden"><ThemeSwitcher /></div>
+            <button ref={mobileMenuTriggerRef} type="button" onClick={() => setMobileMenuOpen(true)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white/70 text-slate-700 shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden" aria-label="Open admin navigation" aria-expanded={mobileMenuOpen} aria-controls="admin-mobile-navigation"><Menu className="h-5 w-5" aria-hidden="true" /></button>
+            <div className="lg:hidden"><ThemeSwitcher /></div>
             <div className="hidden h-8 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
             <div className="hidden min-w-0 sm:block">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Governance <span className="px-1 text-slate-300 dark:text-slate-600">/</span> Administration</p>
@@ -763,13 +763,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <DashboardNotificationCenter role="ADMIN" onOpen={() => setSearchParams({ section: 'audit' })} />
-            <div className="hidden md:block"><ThemeSwitcher /></div>
+            <div className="hidden lg:block"><ThemeSwitcher /></div>
           </div>
         </div>
       </header>
 
       <div ref={sidebarLayoutRef} style={{ userSelect: sidebarResizing ? 'none' : undefined }} className={`mx-auto flex min-h-[calc(100vh-68px)] max-w-screen-2xl items-stretch ${sidebarSide === 'right' ? 'flex-row-reverse' : ''}`}>
-        <aside style={{ width: sidebarCollapsed ? 76 : sidebarWidth }} className={`sb-glass sticky top-[68px] relative hidden h-[calc(100vh-68px)] shrink-0 flex-col ${sidebarSide === 'right' ? 'border-l shadow-[-8px_0_32px_rgba(15,23,42,0.03)]' : 'border-r shadow-[8px_0_32px_rgba(15,23,42,0.03)]'} border-white/60 bg-white/55 px-3 py-5 backdrop-blur-xl ${sidebarResizing ? 'select-none' : 'transition-[width] duration-200'} dark:border-slate-700/60 dark:bg-[#0b1727]/55 md:flex`} aria-label="Admin sidebar">
+        <aside style={{ width: sidebarCollapsed ? 76 : sidebarWidth }} className={`sb-glass sticky top-[68px] relative hidden h-[calc(100vh-68px)] shrink-0 flex-col ${sidebarSide === 'right' ? 'border-l shadow-[-8px_0_32px_rgba(15,23,42,0.03)]' : 'border-r shadow-[8px_0_32px_rgba(15,23,42,0.03)]'} border-white/60 bg-white/55 px-3 py-5 backdrop-blur-xl ${sidebarResizing ? 'select-none' : 'transition-[width] duration-200'} dark:border-slate-700/60 dark:bg-[#0b1727]/55 lg:flex`} aria-label="Admin sidebar">
           {sidebarResizeMode && <p className="mb-3 rounded-lg border border-cyan-300/40 bg-cyan-50/80 px-2 py-1.5 text-center text-[10px] font-semibold text-cyan-900 dark:border-cyan-700/50 dark:bg-cyan-950/40 dark:text-cyan-100" role="status">Resize: drag edge or use ← / → · Esc to finish</p>}
           <div className={`mb-5 flex items-center ${sidebarCollapsed ? 'flex-col justify-center gap-2' : 'justify-between gap-2 px-1'}`}>
             {!sidebarCollapsed ? <BrandLogo size="sm" showSubtitle={false} /> : <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-300/30 bg-[#10243c] text-[10px] font-extrabold tracking-wide text-cyan-200" aria-label="SKILLBRIDGE ET" title="SKILLBRIDGE ET">SB</span>}
