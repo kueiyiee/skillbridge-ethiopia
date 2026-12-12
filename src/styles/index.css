@@ -776,18 +776,12 @@ textarea {
 }
 
 .public-header-actions {
-  padding-right: 0.125rem;
+  margin-right: -0.125rem;
 }
 
-@media (min-width: 640px) and (max-width: 1279px) {
+@media (min-width: 640px) {
   .public-header-actions {
-    padding-right: 0;
-  }
-}
-
-@media (min-width: 1280px) {
-  .public-header-actions {
-    padding-right: 0;
+    margin-right: 0;
   }
 }
 
@@ -845,9 +839,7 @@ textarea {
   .public-nav-auth-actions > button {
     justify-content: center;
   }
-}
 
-@media (max-width: 359px) {
   .public-mobile-menu-panel {
     right: max(0.5rem, env(safe-area-inset-right));
     width: calc(100vw - 1rem);
