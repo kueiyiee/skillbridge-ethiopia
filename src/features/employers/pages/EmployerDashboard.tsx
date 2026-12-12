@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   Clock,
   FileText,
-  Menu,
   Plus,
   RefreshCw,
   Search,
@@ -358,7 +357,6 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30');
   const [skillsError, setSkillsError] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('skillbridge_employer_sidebar_collapsed') === 'true');
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [jobQuery, setJobQuery] = useState('');
   const [jobStatusFilter, setJobStatusFilter] = useState('');
   const [applicationQuery, setApplicationQuery] = useState('');
@@ -481,11 +479,9 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     if (focusId) params.focus = focusId;
     setSearchParams(params);
     setMessage(null);
-    setMobileNavigationOpen(false);
   };
 
   const navigateFromWorkspace = (action: EmployerNavigationAction) => {
-    setMobileNavigationOpen(false);
     if (action === 'organization-settings') onNavigate('account-profile', { edit: 'true' });
     else if (action === 'account-security') onNavigate('account-security');
     else onNavigate('contact');
@@ -499,7 +495,6 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       ...params,
     });
     setMessage(null);
-    setMobileNavigationOpen(false);
   };
 
   const refreshAfterChange = async () => {
@@ -1297,33 +1292,6 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   return (
     <div className="dashboard-shell min-h-[calc(100vh-4rem)] text-slate-950 dark:text-slate-100">
       <div className="mx-auto max-w-screen-2xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-        <div className="relative mb-3 lg:hidden">
-          <div className="sb-glass flex items-center justify-between gap-3 rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#10243c] text-white">
-                {workspace?.logoUrl
-                  ? <img src={workspace.logoUrl} alt="" className="h-full w-full bg-white object-contain p-1" />
-                  : <Building2 className="h-5 w-5" aria-hidden="true" />}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">{workspace?.companyName || authEmployer?.companyName || 'Employer workspace'}</p>
-                <p className="truncate text-sm font-bold text-slate-950 dark:text-white">{currentItem.label}</p>
-              </div>
-            </div>
-            <button type="button" onClick={() => setMobileNavigationOpen((open) => !open)} aria-expanded={mobileNavigationOpen} aria-controls="employer-mobile-navigation" aria-label={mobileNavigationOpen ? 'Close employer navigation' : 'Open employer navigation'} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:text-slate-200">
-              {mobileNavigationOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
-            </button>
-          </div>
-          {mobileNavigationOpen && <div id="employer-mobile-navigation" className="sb-glass absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur dark:border-slate-700 dark:bg-slate-950/95">
-            <EmployerWorkspaceNavigation
-              activeSection={activeSection}
-              mobile
-              onSelectSection={selectSection}
-              onNavigate={navigateFromWorkspace}
-              onNavigateComplete={() => setMobileNavigationOpen(false)}
-            />
-          </div>}
-        </div>
         <div className={`grid min-h-[calc(100vh-8rem)] gap-5 ${sidebarCollapsed ? 'lg:grid-cols-[72px_minmax(0,1fr)]' : 'lg:grid-cols-[248px_minmax(0,1fr)]'}`}>
           <aside className={`sb-glass sb-clay sticky top-20 hidden max-h-[calc(100dvh-6.5rem)] self-start overflow-y-auto rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75 lg:block ${sidebarCollapsed ? 'px-2' : ''}`}>
             <div className={`mb-4 flex items-center border-b border-slate-200 pb-4 dark:border-slate-800 ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-3'}`}>
