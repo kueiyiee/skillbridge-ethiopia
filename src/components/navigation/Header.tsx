@@ -317,6 +317,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       <div className="mx-auto flex min-h-16 max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6 xl:gap-6 xl:px-8">
         <div className="flex min-w-0 shrink-0 items-center gap-2">
           {isDashboardPage ? renderDashboardMenu() : null}
+          {isDashboardPage && <ThemeSwitcher />}
           <button
             type="button"
             onClick={() => handleNavigate('landing')}
@@ -377,7 +378,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </button>
             </div>
           ))}
-          <ThemeSwitcher />
+          {!isDashboardPage && <ThemeSwitcher />}
         </div>
       </div>
     </header>
