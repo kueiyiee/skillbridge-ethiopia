@@ -1,12 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  Award,
   ArrowRight,
-  Bookmark,
   Briefcase,
   Clock,
-  Compass,
   HelpCircle,
   Home,
   Info,
@@ -23,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/src/app/providers/AuthContext';
-import { BrandLogo } from '../shared/BrandLogo';
+import { employerNavigationGroups } from '@/src/features/employers/models/employer-navigation';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { jobSeekerAccountNavigation, jobSeekerWorkspaceNavigation } from './jobSeekerNavigation';
 
@@ -37,6 +34,9 @@ type NavigationItem = {
   label: string;
   icon: LucideIcon;
   params?: Record<string, string>;
+  groupLabel?: string;
+  disabled?: boolean;
+  action?: string;
 };
 
 const publicNavigation: NavigationItem[] = [
@@ -65,7 +65,7 @@ const publicPages = new Set([
 ]);
 
 export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
-  const { user, role, isLoading } = useAuth();
+  const { user, role, isLoading, employerProfile, candidateProfile } = useAuth();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobileDashboardMenu, setIsMobileDashboardMenu] = useState(
@@ -86,17 +86,15 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       icon: Icon,
       ...(tab ? { params: { tab } } : {}),
     }))
-    : role === 'EMPLOYER' ? [
-      { page: 'employer-dashboard', label: 'Overview', icon: LayoutDashboard, params: { section: 'overview' } },
-      { page: 'employer-dashboard', label: 'Organization Profile', icon: Shield, params: { section: 'organization' } },
-      { page: 'employer-dashboard', label: 'Job Management', icon: Briefcase, params: { section: 'jobs' } },
-      { page: 'employer-dashboard', label: 'Applications', icon: User, params: { section: 'applications' } },
-      { page: 'employer-dashboard', label: 'Candidate Discovery', icon: User, params: { section: 'discovery' } },
-      { page: 'employer-dashboard', label: 'Interviews & Shortlisting', icon: Clock, params: { section: 'interviews' } },
-      { page: 'employer-dashboard', label: 'Recruitment Analytics', icon: TrendingUp, params: { section: 'analytics' } },
-      { page: 'employer-dashboard', label: 'Reports & Exports', icon: Info, params: { section: 'reports' } },
-      { page: 'employer-dashboard', label: 'Messages & Notifications', icon: Mail, params: { section: 'messages' } },
-    ] : [];
+    : role === 'EMPLOYER' ? employerNavigationGroups.flatMap((group) => group.items.map((item) => ({
+      page: item.section ? 'employer-dashboard' : item.action === 'account-security' ? 'account-security' : item.action === 'organization-settings' ? 'account-profile' : 'contact',
+      label: item.label,
+      icon: item.icon,
+      groupLabel: group.label,
+      disabled: Boolean(item.disabledReason),
+      ...(item.section ? { params: { section: item.section, ...(item.focusId ? { focus: item.focusId } : {}) } } : {}),
+      ...(item.action ? { action: item.action } : {}),
+    }))) : [];
   const navigationItems = isDashboardPage ? workspaceNavigation : publicNavigation;
   const closeDashboardMenu = () => {
     setIsMenuOpen(false);
@@ -211,24 +209,29 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </button>
             </div>
             <div className="space-y-1">
-              {navigationItems.map(({ page, label, icon: Icon, params }) => {
+              {navigationItems.map(({ page, label, icon: Icon, params, groupLabel }, index) => {
                 const currentSection = new URLSearchParams(location.search).get('section') || 'overview';
                 const currentTab = new URLSearchParams(location.search).get('tab') || 'overview';
                 const isActive = page === currentPage
                   && (params?.section ? params.section === currentSection : true)
                   && (params?.tab ? params.tab === currentTab : true);
+                const showGroup = isEmployerDashboard && groupLabel && (index === 0 || navigationItems[index - 1]?.groupLabel !== groupLabel);
                 return (
+                  <React.Fragment key={`${page}-${label}`}>
+                  {showGroup && <p className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{groupLabel}</p>}
                   <button
                     key={`${page}-${label}`}
                     type="button"
+                    disabled={Boolean((workspaceNavigation.find((item) => item.page === page && item.label === label))?.disabled)}
                     onClick={() => handleNavigate(page, params)}
-                    className="public-nav-item"
+                    className="public-nav-item disabled:cursor-not-allowed disabled:opacity-40"
                     aria-current={isActive ? 'page' : undefined}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{label}</span>
                     {isActive && <span className="public-nav-current" aria-hidden="true" />}
                   </button>
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -309,17 +312,21 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
   return (
     <header className="public-header sticky top-0 z-40 border-b">
       <div className="mx-auto flex min-h-16 max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6 xl:gap-6 xl:px-8">
-        <div className="flex min-w-0 shrink-0 items-center gap-2">
-          {isDashboardPage ? renderDashboardMenu() : null}
-          {isDashboardPage && <ThemeSwitcher />}
-          <button
-            type="button"
-            onClick={() => handleNavigate('landing')}
-            className={`flex min-w-0 items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus ${isDashboardPage ? 'lg:hidden' : ''}`}
-            aria-label="SKILLBRIDGE ET home"
-          >
-            <BrandLogo size="md" showSubtitle={false} />
-          </button>
+        <div className="flex min-w-0 flex-1 items-center">
+          {isDashboardPage && role === 'EMPLOYER' && (
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-label="Company logo">
+              {employerProfile?.logoUrl
+                ? <img src={employerProfile.logoUrl} alt="Company logo" className="h-full w-full object-contain p-1" />
+                : <span className="text-sm font-bold text-slate-500">{(employerProfile?.companyName || user?.institutionOrCompany || 'C').trim().slice(0, 1).toUpperCase()}</span>}
+            </div>
+          )}
+          {isDashboardPage && role === 'JOB_SEEKER' && (
+            <div className="h-10 w-10 overflow-hidden rounded-full border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-label="Job seeker profile picture">
+              {user?.avatarUrl
+                ? <img src={user.avatarUrl} alt="Your profile" className="h-full w-full object-cover" />
+                : <span className="flex h-full w-full items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-200">{(user?.fullName || 'U').trim().slice(0, 1).toUpperCase()}</span>}
+            </div>
+          )}
         </div>
 
         {!isDashboardPage && (
@@ -343,6 +350,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         )}
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {isDashboardPage && renderDashboardMenu()}
           {!isDashboardPage && renderPublicMenu('right')}
           {!isDashboardPage && !isLoading && (user ? (
             <button
@@ -372,7 +380,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </button>
             </div>
           ))}
-          {!isDashboardPage && <ThemeSwitcher />}
+          <ThemeSwitcher />
         </div>
       </div>
     </header>
