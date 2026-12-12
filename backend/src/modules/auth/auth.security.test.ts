@@ -7,9 +7,10 @@ import { requireRole } from '../../middleware/auth';
 import { assertCanDeleteAdminAccount } from './auth.policy';
 import { changePasswordSchema, loginSchema, registerSchema, requestEmailVerificationSchema, verifyEmailCodeSchema, mfaCodeSchema, mfaDisableSchema, mfaLoginSchema } from './auth.schemas';
 import { generateToken, verifyToken } from './auth.tokens';
-import { register, requestRegistrationEmailVerification, resolveAuthenticatedUser, verifyLoginCredentials } from './auth.service';
+import { login, register, requestRegistrationEmailVerification, resolveAuthenticatedUser, verifyLoginCredentials } from './auth.service';
 import type { AuthDatabaseUser, AuthRole } from './auth.types';
 import { AuthError } from './auth.errors';
+import { isArgon2idHash, verifyPasswordHash } from './password-hasher';
 import { generateTotpCode } from './mfa.service';
 import {
   assertEmailDeliveryConfigured,
@@ -236,6 +237,44 @@ test('unknown, inactive, and wrong-password credentials all fail generically', a
   assert.equal(await verifyLoginCredentials({ ...user, emailVerified: false }, 'correct-test-password'), false);
 });
 
+test('successful legacy bcrypt login upgrades the stored hash to Argon2id', async () => {
+  const password = 'legacy-admin-test-password';
+  const legacyHash = await bcrypt.hash(password, 4);
+  let upgradedHash = '';
+  const restoreDatabase = mockDatabase(async (statement, params) => {
+    if (statement.startsWith('SELECT id, email, "passwordHash"')) {
+      return {
+        rows: [{
+          id: 'legacy-admin-1',
+          email: 'admin@skillbridge.org',
+          passwordHash: legacyHash,
+          fullName: 'Test Administrator',
+          role: 'ADMIN',
+          isActive: true,
+          emailVerified: true,
+          authVersion: 0,
+        }],
+        rowCount: 1,
+      };
+    }
+    if (statement.startsWith('UPDATE users SET "passwordHash"')) {
+      upgradedHash = String(params[0]);
+      return { rows: [], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  });
+
+  try {
+    const result = await login({ email: 'admin@skillbridge.org', password });
+    assert.equal(result.mfaRequired, false);
+    assert.equal(result.user.role, 'ADMIN');
+    assert.equal(isArgon2idHash(upgradedHash), true);
+    assert.equal(await verifyPasswordHash(password, upgradedHash), true);
+  } finally {
+    restoreDatabase();
+  }
+});
+
 test('email OTP generation, digest binding, masking, and expiry configuration are safe', () => {
   const codes = new Set(Array.from({ length: 100 }, () => generateEmailOtpCode()));
   assert.ok([...codes].every((code) => /^\d{6}$/.test(code)));
@@ -436,8 +475,9 @@ test('successful reset hashes the new password, preserves account state, audits,
   try {
     const result = await completePasswordReset(fixture.row.email, fixture.token, fixture.code, 'a-new-strong-password');
     assert.equal(result?.userId, fixture.row.userId);
-    assert.equal(await bcrypt.compare('a-new-strong-password', storedPasswordHash), true);
-    assert.equal(await bcrypt.compare('password-reset-test-token', storedPasswordHash), false);
+    assert.equal(isArgon2idHash(storedPasswordHash), true);
+    assert.equal(await verifyPasswordHash('a-new-strong-password', storedPasswordHash), true);
+    assert.equal(await verifyPasswordHash('password-reset-test-token', storedPasswordHash), false);
     const passwordUpdate = statements.find(({ statement }) => statement.startsWith('UPDATE users SET "passwordHash"'));
     assert.equal(passwordUpdate?.statement.includes('"authVersion" = "authVersion" + 1'), true);
     const passwordUpdateSet = passwordUpdate?.statement.split('WHERE')[0] || '';

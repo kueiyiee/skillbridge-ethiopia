@@ -53,7 +53,7 @@ export async function createAccount(
         `INSERT INTO employer_profiles
          (id, "userId", "companyName", industry, city, "isApproved", "createdAt", "updatedAt")
          VALUES ($1, $2, $3, $4, $5, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-        [`emp-${randomUUID()}`, userId, input.companyOrSchool || 'Enterprise Organization', 'Technology & Services', 'Addis Ababa']
+        [`emp-${randomUUID()}`, userId, input.companyOrSchool || 'Enterprise Organization', 'Not specified', 'Addis Ababa']
       );
     }
 
@@ -156,6 +156,14 @@ export async function updateAccount(userId: string, input: AccountUpdateInput): 
 export async function getPasswordHash(userId: string): Promise<string | undefined> {
   const result = await db.query<{ passwordHash: string }>('SELECT "passwordHash" FROM users WHERE id = $1', [userId]);
   return result.rows[0]?.passwordHash;
+}
+
+export async function upgradePasswordHash(userId: string, previousHash: string, newHash: string): Promise<boolean> {
+  const result = await db.query(
+    'UPDATE users SET "passwordHash" = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE id = $2 AND "passwordHash" = $3 AND "isActive" = true',
+    [newHash, userId, previousHash],
+  );
+  return result.rowCount === 1;
 }
 
 export async function replacePasswordAndRevokeSession(

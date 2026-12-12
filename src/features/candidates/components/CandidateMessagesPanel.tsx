@@ -231,6 +231,7 @@ export const CandidateMessagesPanel: React.FC<CandidateMessagesPanelProps> = ({ 
                       <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">{kindLabel[message.kind]}</p>
                       {message.subject && <h4 className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{message.subject}</h4>}
                       <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-5 text-slate-700 dark:text-slate-200">{message.body}</p>
+                      {message.eventDocumentId && <a href={`/api/recruitment-events/documents/${encodeURIComponent(message.eventDocumentId)}/download`} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-cyan-300 px-3 text-xs font-semibold text-cyan-900 hover:bg-cyan-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 dark:border-cyan-800 dark:text-cyan-200 dark:hover:bg-cyan-950/50">Download official invitation</a>}
                       {message.dueAt && (
                         <p className="mt-2 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-200">
                           Interview: {dateTimeLabel(message.dueAt)}

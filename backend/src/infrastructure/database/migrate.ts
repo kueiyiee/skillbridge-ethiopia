@@ -23,8 +23,31 @@ export const expectedMigrationNames = [
   '20261112000100_verified_report_registry',
   '20261112000200_authenticator_mfa',
   '20261129000100_unified_communications',
-  '20261129000200_auth_session_registry'
+  '20261129000200_auth_session_registry',
+  '20261212000100_integrated_recruitment_events'
 ];
+
+export function assertSupportedDatabaseVersion(version: string): void {
+  const isMariaDb = /mariadb/i.test(version);
+  const matches = Array.from(version.matchAll(/(\d+)\.(\d+)\.(\d+)/g));
+  const match = isMariaDb ? matches.at(-1) : matches[0];
+  if (!match) {
+    throw new Error('Unsupported database server version; use MySQL 8.0.16+ or MariaDB 10.11+.');
+  }
+
+  const actual = match.slice(1).map(Number);
+  const minimum = isMariaDb ? [10, 11, 0] : [8, 0, 16];
+  let comparison = 0;
+  for (let index = 0; index < minimum.length; index += 1) {
+    if (actual[index] === minimum[index]) continue;
+    comparison = actual[index] > minimum[index] ? 1 : -1;
+    break;
+  }
+  if (comparison < 0) {
+    const engine = isMariaDb ? 'MariaDB 10.11+' : 'MySQL 8.0.16+';
+    throw new Error(`Unsupported database server version "${version}"; use ${engine}.`);
+  }
+}
 
 const migrations = expectedMigrationNames.map((name) => ({
   name,
@@ -36,6 +59,9 @@ export async function migrateDatabase(databaseUrl = process.env.DATABASE_URL): P
 
   const pool = createMysqlPool(databaseUrl);
   try {
+    const [serverRows] = await pool.query<RowDataPacket[]>('SELECT VERSION() AS version');
+    assertSupportedDatabaseVersion(String(serverRows[0]?.version ?? ''));
+
     await pool.query(`
       CREATE TABLE IF NOT EXISTS skillbridge_migrations (
         migration_name VARCHAR(191) NOT NULL PRIMARY KEY,

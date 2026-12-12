@@ -73,8 +73,13 @@ export async function calculateJobMatch(jobId: string, jobSeekerId: string, weig
   const rawSkillWeight = weightsConfig?.skillWeight ?? 0.7;
   const rawExperienceWeight = weightsConfig?.experienceWeight ?? 0.3;
   const weightSum = rawSkillWeight + rawExperienceWeight;
-  const normalizedSkillWeight = weightSum > 0 ? rawSkillWeight / weightSum : 0.7;
-  const normalizedExperienceWeight = weightSum > 0 ? rawExperienceWeight / weightSum : 0.3;
+  const hasSkillRequirements = requirements.length > 0;
+  const normalizedSkillWeight = hasSkillRequirements
+    ? weightSum > 0 ? rawSkillWeight / weightSum : 0.7
+    : 0;
+  const normalizedExperienceWeight = hasSkillRequirements
+    ? weightSum > 0 ? rawExperienceWeight / weightSum : 0.3
+    : 1;
   let totalRequirementWeight = 0;
   let earnedRequirementWeight = 0;
   const matchedSkills: any[] = [];
@@ -130,7 +135,7 @@ export async function calculateJobMatch(jobId: string, jobSeekerId: string, weig
     if (requirement.isMandatory) actionableInsights.push(`Mandatory Prerequisite: ${requirement.skillName} at ${requirement.requiredLevel} level is essential for "${job.title}".`);
   }
 
-  const skillScore = totalRequirementWeight > 0 ? Math.round((earnedRequirementWeight / totalRequirementWeight) * 100) : 100;
+  const skillScore = totalRequirementWeight > 0 ? Math.round((earnedRequirementWeight / totalRequirementWeight) * 100) : 0;
   let experienceScore = 100;
   let experienceStatus: 'EXCEEDS' | 'MEETS' | 'DEVELOPING' = 'MEETS';
   let experienceDetail = `Matches the required ${requiredYears} years of experience.`;
@@ -152,12 +157,14 @@ export async function calculateJobMatch(jobId: string, jobSeekerId: string, weig
   let recommendationReason: string;
   if (profileEmpty) {
     recommendationReason = 'Profile Incomplete: Add your competencies and professional experience to generate an accurate compatibility score.';
+  } else if (!hasSkillRequirements) {
+    recommendationReason = 'No catalog skill criteria are specified for this role. The compatibility score reflects only the stated minimum experience; review the written qualifications and responsibilities directly.';
   } else if (overallScore >= 80) {
     recommendationReason = `High Compatibility: You satisfy ${matchedSkills.length} of ${requirements.length} required skills and your experience (${candidateYears} yrs) aligns well with the role requirements.`;
   } else if (overallScore >= 50) {
-    recommendationReason = `Moderate Match: Strong foundation in ${matchedSkills.map((skill) => skill.skill).slice(0, 2).join(', ') || 'software core'}, but bridging ${missingSkills.length} identified technical gaps will improve alignment.`;
+    recommendationReason = `Moderate Match: Your profile aligns with some stated role criteria, but addressing ${missingSkills.length} identified competency gaps may improve alignment.`;
   } else {
-    recommendationReason = `Growth Opportunity: Several mandatory competencies (e.g. ${missingSkills.filter((skill) => skill.isMandatory).map((skill) => skill.skill).join(', ') || 'key tools'}) are required. Follow the structured roadmap below to prepare.`;
+    recommendationReason = `Growth Opportunity: Several mandatory competencies (e.g. ${missingSkills.filter((skill) => skill.isMandatory).map((skill) => skill.skill).join(', ') || 'the listed role competencies'}) are required. Follow the structured roadmap below to prepare.`;
   }
 
   return {
@@ -181,8 +188,14 @@ export async function calculateJobMatch(jobId: string, jobSeekerId: string, weig
     },
     matchedSkills,
     missingSkills,
-    strengths: matchedSkills.length ? matchedSkills.map((skill) => `Proficient in ${skill.skill} (${skill.candidateLevel})`) : ['Foundational computing training'],
-    actionableInsights: actionableInsights.length ? actionableInsights : ['Your profile matches all specified requirements.'],
+    strengths: matchedSkills.length
+      ? matchedSkills.map((skill) => `Proficient in ${skill.skill} (${skill.candidateLevel})`)
+      : hasSkillRequirements ? ['No listed skills are currently shown on your profile.'] : ['This role has no catalog-specific skill criteria.'],
+    actionableInsights: actionableInsights.length
+      ? actionableInsights
+      : hasSkillRequirements
+        ? ['Your profile matches all specified requirements.']
+        : ['Review the role qualifications and responsibilities; they are not evaluated by the catalog-based match score.'],
     roadmapRecommendations: missingSkills.map((skill, index) => ({
       phase: `Milestone ${index + 1}: ${skill.skill}`,
       targetSkill: skill.skill,

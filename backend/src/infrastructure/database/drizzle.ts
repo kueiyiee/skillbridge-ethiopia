@@ -14,13 +14,19 @@ export function identifyDatabaseEngine(version: string): string {
   return /mariadb/i.test(version) ? 'MariaDB' : 'MySQL';
 }
 
-const applicationTables = [
+export const applicationTables = [
   'users',
   'email_verification_challenges',
   'user_mfa_factors',
   'user_mfa_recovery_codes',
   'auth_mfa_challenges',
+  'auth_token_revocations',
+  'auth_login_rate_limits',
+  'auth_sessions',
   'issued_reports',
+  'recruitment_events',
+  'recruitment_event_applications',
+  'issued_event_documents',
   'password_reset_challenges',
   'job_seeker_profiles',
   'employer_profiles',
@@ -53,12 +59,18 @@ type DrizzleExecutor = Pick<MySql2Database, 'execute'>;
 function getSafeDatabaseErrorMetadata(error: unknown): Record<string, string | number> {
   if (!(error instanceof Error)) return { name: 'UnknownError' };
 
-  const databaseError = error as Error & { code?: unknown; errno?: unknown; sqlState?: unknown };
+  const databaseError = error as Error & { code?: unknown; errno?: unknown; sqlState?: unknown; sqlPreview?: unknown };
+  const safeMessage = error.message
+    .replace(/password[^,;}]*[;,}]?/gi, '[credential-filtered]')
+    .replace(/passwordHash\s*[:=]\s*[^,\s}]+/gi, 'passwordHash=[credential-filtered]')
+    .slice(0, 240);
   return {
     name: error.name,
+    ...(safeMessage ? { message: safeMessage } : {}),
     ...(typeof databaseError.code === 'string' ? { code: databaseError.code } : {}),
     ...(typeof databaseError.errno === 'number' ? { errno: databaseError.errno } : {}),
     ...(typeof databaseError.sqlState === 'string' ? { sqlState: databaseError.sqlState } : {}),
+    ...(typeof databaseError.sqlPreview === 'string' ? { sqlPreview: databaseError.sqlPreview } : {}),
   };
 }
 
@@ -94,7 +106,16 @@ function toDrizzleQuery(statement: string, params: unknown[]): SQL {
 
 async function runQuery<T = any>(client: DrizzleExecutor, statement: string, params: unknown[] = []): Promise<{ rows: T[]; rowCount: number }> {
   const prepared = prepareMysqlQuery(statement, params);
-  const [result] = await client.execute(toDrizzleQuery(prepared.sql, prepared.params));
+  let drizzleQuery: SQL;
+  try {
+    drizzleQuery = toDrizzleQuery(prepared.sql, prepared.params);
+  } catch (error) {
+    if (error instanceof Error) {
+      Object.assign(error, { sqlPreview: prepared.sql.replace(/\s+/g, ' ').trim().slice(0, 240) });
+    }
+    throw error;
+  }
+  const [result] = await client.execute(drizzleQuery);
   if (/^\s*(SELECT|WITH|SHOW|VALUES)\b/i.test(prepared.sql)) {
     const rows = result as unknown as T[];
     return { rows, rowCount: rows.length };

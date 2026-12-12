@@ -10,6 +10,7 @@ export interface CandidateApplicationTimelineEvent {
   dueAt: string | null;
   actionStatus: ApplicationMessage['actionStatus'];
   kind: ApplicationMessage['kind'];
+  eventDocumentId?: string | null;
 }
 
 interface CandidateApplicationTimelineViewProps {
@@ -60,6 +61,7 @@ export const CandidateApplicationTimelineView: React.FC<CandidateApplicationTime
               {event.kind === 'INTERVIEW_INVITATION' && event.actionStatus !== 'NONE' && event.actionStatus !== 'PENDING' && (
                 <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Invitation {event.actionStatus.toLowerCase()}</p>
               )}
+              {event.eventDocumentId && <a href={`/api/recruitment-events/documents/${encodeURIComponent(event.eventDocumentId)}/download`} className="mt-1 inline-block text-xs font-semibold text-cyan-800 underline dark:text-cyan-200">Download official invitation</a>}
               <time dateTime={event.date} className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">{dateLabel(event.date)}</time>
             </div>
           </li>
@@ -111,6 +113,7 @@ export const CandidateApplicationTimeline: React.FC<{
       dueAt: message.dueAt,
       actionStatus: message.actionStatus,
       kind: message.kind,
+      eventDocumentId: message.eventDocumentId,
     }))
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()), [messages]);
 

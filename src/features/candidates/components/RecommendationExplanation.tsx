@@ -49,26 +49,30 @@ export const RecommendationExplanation: React.FC<RecommendationExplanationProps>
       </div>
       {scoringBreakdown && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <article className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Skill alignment</span>
-              <strong className="text-sm tabular-nums text-slate-900 dark:text-white">{boundedPercent(scoringBreakdown.skillScore)}%</strong>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              <div className="h-full rounded-full bg-emerald-600" style={{ width: `${boundedPercent(scoringBreakdown.skillScore)}%` }} />
-            </div>
-            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Weight in total score: {Math.round(scoringBreakdown.skillWeight * 100)}%</p>
-          </article>
-          <article className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Experience alignment</span>
-              <strong className="text-sm tabular-nums text-slate-900 dark:text-white">{boundedPercent(scoringBreakdown.experienceScore)}%</strong>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              <div className="h-full rounded-full bg-cyan-700" style={{ width: `${boundedPercent(scoringBreakdown.experienceScore)}%` }} />
-            </div>
-            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Weight in total score: {Math.round(scoringBreakdown.experienceWeight * 100)}%</p>
-          </article>
+          {scoringBreakdown.skillWeight > 0 && (
+            <article className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Skill alignment</span>
+                <strong className="text-sm tabular-nums text-slate-900 dark:text-white">{boundedPercent(scoringBreakdown.skillScore)}%</strong>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="h-full rounded-full bg-emerald-600" style={{ width: `${boundedPercent(scoringBreakdown.skillScore)}%` }} />
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Weight in total score: {Math.round(scoringBreakdown.skillWeight * 100)}%</p>
+            </article>
+          )}
+          {scoringBreakdown.experienceWeight > 0 && (
+            <article className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Experience alignment</span>
+                <strong className="text-sm tabular-nums text-slate-900 dark:text-white">{boundedPercent(scoringBreakdown.experienceScore)}%</strong>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="h-full rounded-full bg-cyan-700" style={{ width: `${boundedPercent(scoringBreakdown.experienceScore)}%` }} />
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Weight in total score: {Math.round(scoringBreakdown.experienceWeight * 100)}%</p>
+            </article>
+          )}
         </div>
       )}
       {experienceAlignment && (

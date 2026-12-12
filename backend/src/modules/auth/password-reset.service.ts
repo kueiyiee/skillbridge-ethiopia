@@ -1,8 +1,8 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { db } from '../../infrastructure/database/drizzle';
 import { AuthError } from './auth.errors';
 import { getEmailOtpTtlMinutes } from './auth.email-verification.config';
+import { hashPassword } from './password-hasher';
 
 const RESET_RESEND_COOLDOWN_MS = 60_000;
 const RESET_SEND_HOUR_LIMIT = 5;
@@ -313,7 +313,7 @@ export async function completePasswordReset(
       return { result: undefined, failure: await recordFailedAttempt(query, row) };
     }
 
-    const newHash = await bcrypt.hash(newPassword, 12);
+    const newHash = await hashPassword(newPassword);
     const updated = await query(
       `UPDATE users SET "passwordHash" = $1, "authVersion" = "authVersion" + 1,
        "updatedAt" = CURRENT_TIMESTAMP WHERE id = $2 AND "emailVerified" = true AND "isActive" = true`,

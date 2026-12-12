@@ -9,6 +9,7 @@ import type { Job } from '@/shared/types';
  */
 export function useJobDiscoveryViewModel() {
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsTotalCount, setJobsTotalCount] = useState(0);
   const [jobsLoading, setJobsLoading] = useState(true);
   const [jobsError, setJobsError] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<Job[] | null>(null);
@@ -23,8 +24,11 @@ export function useJobDiscoveryViewModel() {
     setJobsLoading(true);
     setJobsError(null);
     try {
-      const result = await jobDiscoveryRepository.findAll();
-      if (requestId === jobsRequestSequence.current) setJobs(result);
+      const result = await jobDiscoveryRepository.findPage();
+      if (requestId === jobsRequestSequence.current) {
+        setJobs(result.data);
+        setJobsTotalCount(result.count);
+      }
     } catch {
       if (requestId === jobsRequestSequence.current) {
         setJobsError('Open opportunities could not be loaded. Please try again.');
@@ -51,9 +55,9 @@ export function useJobDiscoveryViewModel() {
     setSearchLoading(true);
 
     try {
-      const result = await jobDiscoveryRepository.findAll(filters);
+      const result = await jobDiscoveryRepository.findPage(filters);
       if (requestId !== searchRequestSequence.current) return false;
-      setSearchResults(result);
+      setSearchResults(result.data);
       return true;
     } catch {
       if (requestId === searchRequestSequence.current) {
@@ -75,6 +79,7 @@ export function useJobDiscoveryViewModel() {
 
   return {
     jobs,
+    jobsTotalCount,
     jobsLoading,
     jobsError,
     searchResults,

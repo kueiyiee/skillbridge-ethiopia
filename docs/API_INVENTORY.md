@@ -35,7 +35,12 @@ Status codes below describe intended handler behavior. Validation failures gener
 | `POST /api/auth/login` | Public, rate-limited | Accepts email or administrator username and password. Invalid credentials remain generic and are written to the security audit log without storing the submitted identifier/password; a correct password for a pending email receives a verification-required response and no session. Successful sign-ins create a server-side device-session record. Password hashes and JWTs are not returned. |
 | `GET /api/auth/me` | Authenticated session | Checks session revocation and reloads the active, email-verified user and role from MySQL before returning identity plus the caller's own profile. |
 | `PATCH /api/auth/me` | Authenticated session | Validates at least one bounded `fullName`/`phone` field and updates only the caller's account. |
-| `POST /api/auth/change-password` | Authenticated session; rate-limited | Requires the current password and matching new-password fields. New passwords must be at least 12 characters and no more than 72 UTF-8 bytes. Updates the bcrypt hash transactionally, revokes the current session, and returns a refreshed HttpOnly session cookie. |
+| `GET /api/profile/me` | Authenticated | Returns the caller's account and role-specific profile, including the employer logo URL when applicable. |
+| `PATCH /api/profile/me` | Authenticated | Validates and updates supported account and role-profile fields for the caller only. |
+| `POST /api/profile/me/image` | Authenticated; rate-limited | Uploads a JPG, PNG, or WebP avatar/cover image; employer accounts may also upload a logo. Logo uploads are capped at 2 MB by default, dimensions are validated, SVG is rejected, and logo changes are audited. |
+| `DELETE /api/profile/me/image/:kind` | Authenticated | Removes the caller's avatar/cover image; employers may remove their own organization logo. |
+| `GET /api/profile/media/:filename` | Authenticated | Serves a stored JPG, PNG, or WebP profile image with content sniffing disabled and private caching. |
+| `POST /api/auth/change-password` | Authenticated session; rate-limited | Requires the current password and matching new-password fields. New passwords must be at least 12 characters and no more than 72 UTF-8 bytes. Updates the Argon2id hash transactionally, revokes the current session, and returns a refreshed HttpOnly session cookie. |
 | `DELETE /api/auth/me` | Authenticated session | Requires current password. Removes caller-owned related records and user in a transaction, writing the audit record before deletion so its user foreign key can become null. |
 | `POST /api/auth/logout` | Public | Clears the HttpOnly cookie and persistently revokes the session until expiry. Returns `503` if revocation cannot be stored. |
 
@@ -43,10 +48,10 @@ Status codes below describe intended handler behavior. Validation failures gener
 
 | Method and path | Access | Request, persistence, and response |
 |---|---|---|
-| `GET /api/jobs` | Public; optional bearer token | Filters active jobs by query, city, type, skill, and minimum salary. Reads jobs and requirements; returns `{ success, count, data }`. Pagination is not currently implemented. |
+| `GET /api/jobs` | Public; optional bearer token | Filters published, active jobs by query, city, workplace type, employment type, skill, and minimum salary. Supports bounded server pagination (`page` defaults to 1; `pageSize` defaults to 10 and is capped at 50). Returns `{ success, count, data, page, pageSize, totalPages }`, with `count` representing all matching jobs. |
 | `GET /api/jobs/:id` | Public for active jobs; owner/admin can see own non-active jobs | Reads one job and requirements and increments its view count. Hidden/non-owned inactive jobs return `404`. |
-| `POST /api/jobs` | `EMPLOYER` | Validates job and skill requirements. Creates job, missing skill catalog entries, requirement links, and audit row in one transaction. Returns `201`; the employer identity is derived from the token, not the request body. |
-| `PATCH /api/jobs/:id` | Verified `EMPLOYER`, owner only | Validates and replaces the editable posting fields and skill requirements; updates only the caller's job. |
+| `POST /api/jobs` | `EMPLOYER` | Validates job details and any selected catalog skills; structured skill requirements are optional. Persists the job, provided requirement links, and audit row in one transaction. Returns `201`; the employer identity is derived from the token, not the request body. |
+| `PATCH /api/jobs/:id` | Verified `EMPLOYER`, owner only | Validates and replaces the editable posting fields and any selected skill requirements; an empty list removes all structured skill requirements. Updates only the caller's job. |
 | `PATCH /api/jobs/:id/status` | Verified `EMPLOYER`, owner only | Accepts `ACTIVE`, `PAUSED`, or `CLOSED`; verifies ownership and updates status. Pausing or closing writes private updates to eligible applicants and an audit event transactionally. Repeating the current status does not resend notifications. |
 | `POST /api/jobs/:id/apply` | `JOB_SEEKER` | Validates optional cover note, requires active job and caller's profile, checks duplicate application, calculates match, then writes application and skill-gap result transactionally. Duplicate returns `409`. |
 | `POST /api/jobs/:id/save` | `JOB_SEEKER` | Inserts a caller-owned saved-job row; unique conflict is idempotently ignored. |
@@ -78,8 +83,20 @@ Conversations are scoped to an existing job application. Employers must be verif
 | `POST /api/messages/candidate/threads/:applicationId/respond/:messageId` | `JOB_SEEKER`, invitation recipient | Accepts or declines a pending interview invitation and records the response in the conversation. |
 | `GET /api/messages/employer/threads` | Verified `EMPLOYER` | Lists conversations for the employer's own applicant records, with unread counts. |
 | `GET /api/messages/employer/threads/:applicationId` | Verified `EMPLOYER`, application owner | Marks incoming messages read and returns the application context and conversation history. |
-| `POST /api/messages/employer/threads/:applicationId` | Verified `EMPLOYER`, application owner; limited to 60 per 15 minutes | Sends a private message, future-dated interview invitation, or information/assessment request. Shortlisting must use the application status endpoint; a message alone never changes hiring status. |
-| `POST /api/messages/employer/bulk` | Verified `EMPLOYER`; limited to 10 per hour | Sends one private copy to each distinct eligible application (maximum 100), scoped to the caller's jobs. Requires a UUID request ID; matching retries return the prior result and mismatched retries are rejected. Returns per-recipient delivery results without exposing recipients to one another. |
+| `POST /api/messages/employer/threads/:applicationId` | Verified `EMPLOYER`, application owner; limited to 60 per 15 minutes | Sends a private message or information/assessment request. Interview invitations are scheduled through the recruitment-event API so stage, calendar, candidate notice, PDF, and analytics stay connected. |
+| `POST /api/messages/employer/bulk` | Verified `EMPLOYER`; limited to 10 per hour | Sends one private copy to each distinct eligible application (maximum 100), scoped to the caller's jobs. A `SHORTLISTED` update advances eligible applications to that stage and sends a personalized in-app notice in the same transaction. Supports `{{applicant_name}}`, `{{job_title}}`, and `{{organisation_name}}`/`{{organization_name}}`. Requires a UUID request ID; matching retries return the prior result and mismatched retries are rejected. Event scheduling is handled by the recruitment-event API. |
+
+## Integrated recruitment events
+
+| Endpoint | Access | Behavior |
+|---|---|---|
+| `GET /api/recruitment-events/me` | Verified `EMPLOYER` | Lists up to 100 of the caller organization's scheduled and cancelled interview/examination events, participant response states, and current invitation document references. |
+| `GET /api/recruitment-events/me/analytics` | Verified `EMPLOYER` | Returns organization-scoped event, upcoming appointment, invitation, acceptance, decline, and pending interview-response counts. |
+| `POST /api/recruitment-events/me` | Verified `EMPLOYER` | Creates an interview/examination for 1–30 applications owned by the organization. In one transaction it advances eligible application stages, writes a private message per candidate, stores a personalised immutable PDF invitation and QR-verification snapshot, and records the action. Requires a UUID request ID for safe retries. |
+| `PATCH /api/recruitment-events/me/:eventId` | Verified `EMPLOYER` | Reschedules an active event, issues a new invitation version for each participant, marks prior versions superseded, and sends updated private notices. |
+| `POST /api/recruitment-events/me/:eventId/cancel` | Verified `EMPLOYER` | Cancels an event, revokes its active invitation documents, and notifies each applicant privately. |
+| `GET /api/recruitment-events/documents/:reference/download` | Authenticated employer or candidate attached to the application | Streams the archived PDF invitation. Other users receive not-found; response is private and not cacheable. |
+| `GET /api/recruitment-events/documents/:reference/verification` | Public, rate-limited | Returns issuance metadata, event/document validity, and a snapshot hash without disclosing candidate identity. |
 
 ## Employers
 

@@ -2,11 +2,12 @@ import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/mysql2';
 import { sql } from 'drizzle-orm';
 import { type RowDataPacket } from 'mysql2/promise';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createMysqlPool } from './connection';
 
-async function main() {
+export async function seedDatabase(databaseUrl = process.env.DATABASE_URL): Promise<void> {
   console.log('[SKILLBRIDGE Seed] Starting MySQL database seeding...');
-  const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL is required to seed MySQL.');
 
   const pool = createMysqlPool(databaseUrl);
@@ -104,7 +105,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error('[SKILLBRIDGE Seed] Error:', error);
-  process.exit(1);
-});
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  seedDatabase().catch((error) => {
+    console.error('[SKILLBRIDGE Seed] Error:', error instanceof Error ? error.message : 'UnknownError');
+    process.exitCode = 1;
+  });
+}

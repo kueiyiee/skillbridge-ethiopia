@@ -40,9 +40,10 @@ test('candidate comparison displays shared recruitment criteria and excludes con
   assert.match(markup, /Skills match/);
   assert.match(markup, /82%/);
   assert.match(markup, /74%/);
-  assert.match(markup, /Contact information is intentionally excluded/);
+  assert.match(markup, /Contact information and cover-note content are intentionally excluded/);
   assert.doesNotMatch(markup, /private@example\.test/);
   assert.doesNotMatch(markup, /\+251900000000/);
+  assert.doesNotMatch(markup, /A private cover note/);
 });
 
 test('candidate comparison labels privacy-restricted profile fields as not shared', () => {
@@ -72,15 +73,23 @@ test('private profiles never expose profile attributes even if API payload conta
   const markup = renderToStaticMarkup(
     <CandidateComparisonDialog
       applications={[
-        candidate('a1', 'Private Candidate', { candidateProfileVisibility: 'PRIVATE' }),
+        candidate('a1', 'Private Candidate', {
+          candidateProfileVisibility: 'PRIVATE',
+          candidateHeadline: 'Hidden headline',
+          candidateCity: 'Hidden city',
+          candidateEducation: 'Hidden degree',
+          candidateExperienceYears: 99,
+          candidateSkills: 'Hidden skills',
+        }),
         candidate('a2', 'Shared Candidate'),
       ]}
       onClose={() => undefined}
     />,
   );
-  assert.doesNotMatch(markup, /Frontend Developer/);
-  assert.doesNotMatch(markup, /Addis Ababa/);
-  assert.doesNotMatch(markup, /BSc Computer Science/);
-  assert.doesNotMatch(markup, /React, TypeScript/);
+  assert.doesNotMatch(markup, /Hidden headline/);
+  assert.doesNotMatch(markup, /Hidden city/);
+  assert.doesNotMatch(markup, /Hidden degree/);
+  assert.doesNotMatch(markup, /99 years/);
+  assert.doesNotMatch(markup, /Hidden skills/);
   assert.match(markup, /Not shared/);
 });

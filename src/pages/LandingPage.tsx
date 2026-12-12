@@ -14,6 +14,7 @@ import {
 
 interface LandingPageProps {
   jobs: Job[];
+  totalJobCount?: number;
   jobsLoading?: boolean;
   jobsError?: string | null;
   onRetryJobs?: () => void;
@@ -36,6 +37,7 @@ const formatSalaryRange = (job: Job) => {
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   jobs,
+  totalJobCount = jobs.length,
   jobsLoading = false,
   jobsError,
   onRetryJobs,
@@ -178,7 +180,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             onClick={() => onNavigate('jobs')}
             className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-sky-800 transition hover:text-sky-950 dark:text-sky-300 dark:hover:text-sky-200"
           >
-            {jobs.length > 0 ? `View all ${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'}` : 'Browse all jobs'}
+            {totalJobCount > 0 ? `View all ${totalJobCount} ${totalJobCount === 1 ? 'job' : 'jobs'}` : 'Browse all jobs'}
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

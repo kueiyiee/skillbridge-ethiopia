@@ -1,6 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { generateToken } from './auth.tokens';
+import { hashPassword, isArgon2idHash, verifyPasswordHash } from './password-hasher';
 import {
   assertAccountExists,
   assertCanDeleteAdminAccount,
@@ -16,6 +16,7 @@ import {
   getPasswordHash,
   getProfile,
   isAuthTokenRevoked,
+  upgradePasswordHash,
   replacePasswordAndRevokeSession,
   revokeAuthToken,
   updateAccount as persistAccountUpdate,
@@ -32,15 +33,15 @@ import {
   verifyEmailVerificationCode,
 } from './email-verification.service';
 
-const dummyPasswordHash = bcrypt.hash(randomUUID(), 12);
+const dummyPasswordHash = hashPassword(randomUUID());
 
-async function verifyUserPassword(user: AuthDatabaseUser | undefined, password: string): Promise<boolean> {
-  // Always perform one bcrypt comparison, including for unknown users, to reduce
-  // account-enumeration timing differences without requiring a dummy-hash match
-  // for valid accounts.
+async function verifyUserPassword(user: AuthDatabaseUser | undefined, password: string) {
   const passwordHash = user?.passwordHash ?? await dummyPasswordHash;
-  const passwordMatches = await bcrypt.compare(password, passwordHash);
-  return Boolean(user && passwordMatches);
+  const passwordMatches = await verifyPasswordHash(password, passwordHash);
+  return {
+    matches: Boolean(user && passwordMatches),
+    needsUpgrade: Boolean(user && passwordMatches && !isArgon2idHash(passwordHash)),
+  };
 }
 
 export async function resolveAuthenticatedUser(userId: string, authVersion = 0): Promise<AuthActor | undefined> {
@@ -65,7 +66,8 @@ export async function revokeSession(sessionId: string, expiresAt: number): Promi
 }
 
 export async function verifyLoginCredentials(user: AuthDatabaseUser | undefined, password: string): Promise<boolean> {
-  return Boolean(user?.isActive && user.emailVerified && await verifyUserPassword(user, password));
+  const verification = await verifyUserPassword(user, password);
+  return Boolean(user?.isActive && user.emailVerified && verification.matches);
 }
 
 export async function register(input: RegisterInput) {
@@ -81,7 +83,7 @@ export async function register(input: RegisterInput) {
 
   if (!account) {
     const userId = `usr-${randomUUID()}`;
-    const passwordHash = await bcrypt.hash(input.password, 12);
+    const passwordHash = await hashPassword(input.password);
     const created = await createAccount(userId, email, passwordHash, input);
     if (!created) {
       account = await findRegistrationAccount(email);
@@ -125,14 +127,18 @@ export async function requestRegistrationEmailVerification(emailInput: string) {
 export async function login(input: LoginInput) {
   const identifier = input.email.trim().toLowerCase();
   const user = await findUserForLogin(identifier);
-  const passwordMatches = await verifyUserPassword(user, input.password);
-  if (!user || !passwordMatches) {
+  const passwordVerification = await verifyUserPassword(user, input.password);
+  if (!user || !passwordVerification.matches) {
     throw new AuthError('Invalid email/username or password.', 401);
   }
   if (!user.emailVerified) {
     throw new AuthError('Verify your email address before signing in. Request a code to continue.', 403);
   }
   if (!user.isActive) throw new AuthError('This account has been suspended. Please contact platform administrators.', 403);
+  if (passwordVerification.needsUpgrade) {
+    const upgraded = await upgradePasswordHash(user.id, user.passwordHash, await hashPassword(input.password));
+    if (!upgraded) throw new AuthError('Your password changed in another request. Sign in again and retry.', 409);
+  }
 
   const institutionOrCompany = await getInstitutionOrCompany(user.id, user.role);
   const account = {
@@ -218,14 +224,14 @@ export async function changePassword(actor: AuthActor, input: ChangePasswordInpu
 
   const currentHash = await getPasswordHash(actor.userId);
   assertAccountExists(Boolean(currentHash));
-  if (!(await bcrypt.compare(input.currentPassword, currentHash!))) {
+  if (!(await verifyPasswordHash(input.currentPassword, currentHash!))) {
     throw new AuthError('Current password is incorrect.', 401);
   }
-  if (await bcrypt.compare(input.newPassword, currentHash!)) {
+  if (await verifyPasswordHash(input.newPassword, currentHash!)) {
     throw new AuthError('Choose a new password that differs from your current password.', 400);
   }
 
-  const newHash = await bcrypt.hash(input.newPassword, 12);
+  const newHash = await hashPassword(input.newPassword);
   const updated = await replacePasswordAndRevokeSession(
     actor.userId,
     currentHash!,
@@ -244,7 +250,7 @@ export async function changePassword(actor: AuthActor, input: ChangePasswordInpu
 export async function deleteAccount(actor: AuthActor, password: string) {
   const passwordHash = await getPasswordHash(actor.userId);
   assertAccountExists(Boolean(passwordHash));
-  assertDeletionPasswordMatches(await bcrypt.compare(password, passwordHash!));
+  assertDeletionPasswordMatches(await verifyPasswordHash(password, passwordHash!));
   if (actor.role === 'ADMIN') {
     const result = await removeAccount(actor);
     if (!result) assertCanDeleteAdminAccount(actor.role, 1);

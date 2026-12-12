@@ -62,6 +62,16 @@ export async function registerController(req: Request, res: Response) {
         }
       }
     } catch (error) {
+      if (result.deliverable && result.requiresCommit) {
+        try {
+          await commitEmailVerificationChallenge(result.userId, result.token, result.code);
+          setEmailVerificationCookie(res, result.token);
+        } catch {
+          // The account remains pending; do not expose provider or verification internals.
+        }
+      } else if (result.deliverable) {
+        setEmailVerificationCookie(res, result.token);
+      }
       if (error instanceof AuthError) {
         console.warn('[auth-email] Registration verification email was not accepted.', {
           requestId: correlationId,
@@ -73,7 +83,15 @@ export async function registerController(req: Request, res: Response) {
           verificationPending: true
         });
       }
-      throw error;
+      console.warn('[auth-email] Registration verification email delivery failed unexpectedly.', {
+        requestId: correlationId,
+        statusCode: 503,
+      });
+      return res.status(503).set('Cache-Control', 'no-store').json({
+        success: false,
+        error: 'Verification email delivery is temporarily unavailable. Please try again later.',
+        verificationPending: true,
+      });
     }
     setEmailVerificationCookie(res, result.token);
     console.info('[auth] Registration request completed.', { requestId: correlationId, verificationEmailEligible: result.deliverable });

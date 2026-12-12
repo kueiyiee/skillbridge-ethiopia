@@ -10,6 +10,7 @@ import profileRouter from './profile/profile.routes';
 import messagingRouter from './messaging/messaging.routes';
 import communicationRouter from './communication/communication.routes';
 import reportVerificationRouter from './report-verification/report-verification.routes';
+import recruitmentEventsRouter from './recruitment-events/recruitment-events.routes';
 import {
   adminVerificationDocumentsRouter,
   employerVerificationDocumentsRouter,
@@ -30,4 +31,5 @@ export const apiModules = [
   { path: '/api/messages', router: messagingRouter },
   { path: '/api/communication', router: communicationRouter },
   { path: '/api/report-verification', router: reportVerificationRouter },
+  { path: '/api/recruitment-events', router: recruitmentEventsRouter },
 ] as const;

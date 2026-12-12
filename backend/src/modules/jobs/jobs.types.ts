@@ -26,3 +26,11 @@ export type JobView = JobRow & {
   skillRequirements: JobRequirementRow[];
   applicantsCount: number;
 };
+
+export interface JobSearchPage {
+  data: JobView[];
+  count: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}

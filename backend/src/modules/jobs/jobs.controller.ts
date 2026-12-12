@@ -40,8 +40,8 @@ export async function listJobsController(req: Request, res: Response) {
   try {
     const parsed = jobSearchSchema.safeParse(req.query);
     if (!parsed.success) return validationError(res, parsed.error.format());
-    const data = await listJobs(parsed.data);
-    return res.json({ success: true, count: data.length, data });
+    const result = await listJobs(parsed.data);
+    return res.json({ success: true, ...result });
   } catch (error) {
     return handleError(res, error);
   }

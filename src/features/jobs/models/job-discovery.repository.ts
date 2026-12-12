@@ -9,4 +9,11 @@ export const jobDiscoveryRepository = {
   findAll(filters?: JobSearchFilters): Promise<Job[]> {
     return api.getJobs(normalizeJobSearchFilters(filters));
   },
+  findPage(filters?: JobSearchFilters, page = 1, pageSize = 10) {
+    return api.getJobPage({
+      ...(normalizeJobSearchFilters(filters) ?? {}),
+      page,
+      pageSize,
+    });
+  },
 };

@@ -51,6 +51,7 @@ function AppLayout() {
   const { setCurrentRoute } = useAiNexus();
   const {
     jobs,
+    jobsTotalCount,
     jobsLoading,
     jobsError,
     searchResults,
@@ -171,7 +172,7 @@ function AppLayout() {
       )}
       <main className="flex-1">
         <Routes>
-          <Route path="/" element={<LandingPage jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} onRetryJobs={refreshJobs} searchLoading={searchLoading} searchError={searchError} onNavigate={navigateTo} onSearch={handleHeroSearch} />} />
+          <Route path="/" element={<LandingPage jobs={jobs} totalJobCount={jobsTotalCount} jobsLoading={jobsLoading} jobsError={jobsError} onRetryJobs={refreshJobs} searchLoading={searchLoading} searchError={searchError} onNavigate={navigateTo} onSearch={handleHeroSearch} />} />
           <Route path="/jobs" element={<JobListingsPage jobs={searchResults ?? jobs} onNavigate={navigateTo} initialQuery={searchParams.q || ''} initialCity={searchParams.city || 'All'} />} />
           <Route path="/jobs/:jobId" element={<JobDetailsPage jobId={location.pathname.split('/jobs/')[1] || (jobs[0]?.id ?? 'job-1')} onNavigate={navigateTo} />} />
           <Route path="/dashboard/seeker" element={<ProtectedRoute requiredRole="JOB_SEEKER"><JobSeekerDashboard onNavigate={navigateTo} /></ProtectedRoute>} />

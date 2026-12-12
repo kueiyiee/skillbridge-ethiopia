@@ -28,6 +28,8 @@
   --color-app-muted: var(--color-text-muted);
   --color-app-primary: var(--color-primary);
   --color-app-primary-hover: var(--color-primary-hover);
+  --color-app-primary-subtle: var(--color-primary-subtle);
+  --color-app-primary-text: var(--color-primary-text);
   --color-app-accent: var(--color-accent);
   --color-app-input: var(--color-input-background);
   --color-app-button-primary-background: var(--color-button-primary-background);
@@ -58,9 +60,9 @@
   --color-disabled-text: #595959;
   --color-disabled-border: #a3a3a3;
   --color-link: #1d4ed8;
-  --color-focus-ring: #0ea5e9;
+  --color-focus-ring: #2563eb;
   --color-overlay: rgb(10 10 10 / 58%);
-  --color-selection-background: #d4d4d4;
+  --color-selection-background: #dbeafe;
   --color-selection-foreground: #171717;
 
   /* Surfaces */
@@ -90,7 +92,7 @@
   --color-primary-hover: #1e40af;
   --color-primary-foreground: #ffffff;
   --color-primary-subtle: #eff6ff;
-  --color-primary-text: #1e3a8a;
+  --color-primary-text: #1d4ed8;
   --color-button-primary-background: var(--color-primary);
   --color-button-primary-foreground: var(--color-primary-foreground);
   --color-button-secondary-background: var(--color-surface-secondary);
@@ -165,9 +167,9 @@
   --color-disabled-text: #d4d4d4;
   --color-disabled-border: #525252;
   --color-link: #93c5fd;
-  --color-focus-ring: #38bdf8;
+  --color-focus-ring: #60a5fa;
   --color-overlay: rgb(0 0 0 / 82%);
-  --color-selection-background: #525252;
+  --color-selection-background: #1e3a8a;
   --color-selection-foreground: #ffffff;
 
   /* Surfaces */
@@ -191,9 +193,9 @@
   --color-border-subtle: #262626;
   --color-border-strong: #737373;
 
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-primary-foreground: #ffffff;
+  --color-primary: #60a5fa;
+  --color-primary-hover: #93c5fd;
+  --color-primary-foreground: #0a0a0a;
   --color-primary-subtle: #172554;
   --color-primary-text: #bfdbfe;
   --color-button-primary-background: var(--color-primary);
@@ -655,8 +657,8 @@ textarea {
 }
 
 .auth-role-card.is-selected {
-  border-color: var(--color-border-strong);
-  background-color: var(--color-surface-secondary);
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-subtle);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -750,6 +752,15 @@ textarea {
 .public-nav-item[aria-current="page"] {
   background-color: var(--color-surface-hover);
   color: var(--color-text-primary);
+}
+
+.public-nav-item[aria-current="page"] {
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary-text);
+}
+
+.public-nav-item[aria-current="page"] > svg {
+  color: var(--color-primary-text);
 }
 
 .public-nav-item > svg {

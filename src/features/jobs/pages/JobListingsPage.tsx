@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Job, JobSeekerSkill } from '@/shared/types';
-import { getLocationOptions, getLocationMatchValues, normalizeLocationKey } from '@/shared/ethiopiaLocations';
+import { getLocationOptions } from '@/shared/ethiopiaLocations';
 import { useAuth } from '@/src/app/providers/AuthContext';
 import { 
   Search, 
@@ -65,9 +65,17 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
   const { candidateProfile } = useAuth();
   const [restoredState] = useState(restoreJobListState);
   const skipInitialPageReset = useRef(true);
+  const jobsRequestSequence = useRef(0);
   const [savedJobIds, setSavedJobIds] = useState<string[]>([]);
   const [savingJobId, setSavingJobId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [pageJobs, setPageJobs] = useState(jobs);
+  const [jobCount, setJobCount] = useState(jobs.length);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [skillOptions, setSkillOptions] = useState<string[]>([]);
+  const [skillCatalogError, setSkillCatalogError] = useState<string | null>(null);
+  const [retryVersion, setRetryVersion] = useState(0);
   const [searchQuery, setSearchQuery] = useState(initialQuery || restoredState.searchQuery || '');
   const [selectedCity, setSelectedCity] = useState(initialCity !== 'All' ? initialCity : restoredState.selectedCity || 'All');
   const [locationSearch, setLocationSearch] = useState(selectedCity === 'All' ? '' : selectedCity);
@@ -123,72 +131,78 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
     return [{ id: 'all-location', name: 'All locations', type: 'region' as const }, ...getLocationOptions(query)].filter((option) => option.name !== selectedCity);
   }, [locationSearch, selectedCity]);
 
-  // Available skills filter list
-  const availableSkills = ['All', ...new Set(jobs.flatMap((job) => job.skillRequirements.map((requirement) => requirement.skillName)))];
+  const availableSkills = useMemo(
+    () => ['All', ...new Set([...skillOptions, ...jobs.flatMap((job) => job.skillRequirements.map((requirement) => requirement.skillName))])],
+    [jobs, skillOptions],
+  );
 
   // Candidate skill map for instant client-side match preview
   const candidateSkills = useMemo(() => {
     return new Set(candidateProfile?.skills.map((s: JobSeekerSkill) => s.skillName.toLowerCase()) || []);
   }, [candidateProfile]);
 
-  // Filtered jobs calculation
-  const filteredJobs = useMemo(() => {
-    const selectedLocationMatches = selectedCity !== 'All' ? getLocationMatchValues(selectedCity).map((match) => match.toLowerCase()) : null;
-
-    return jobs.filter(job => {
-      // Keyword filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchTitle = job.title.toLowerCase().includes(q);
-        const matchCompany = job.employerName.toLowerCase().includes(q);
-        const matchSummary = job.summary.toLowerCase().includes(q);
-        const matchSkills = job.skillRequirements.some(s => s.skillName.toLowerCase().includes(q));
-        if (!matchTitle && !matchCompany && !matchSummary && !matchSkills) return false;
-      }
-
-      // City filter
-      if (selectedLocationMatches) {
-        const normalizedCity = normalizeLocationKey(job.city || '');
-        if (!normalizedCity || !selectedLocationMatches.some((match) => match === normalizedCity || match.includes(normalizedCity) || normalizedCity.includes(match))) {
-          return false;
+  useEffect(() => {
+    let isCurrent = true;
+    const requestId = ++jobsRequestSequence.current;
+    const timeoutId = window.setTimeout(() => {
+      setPageLoading(true);
+      setPageError(null);
+      void api.getJobPage({
+        q: searchQuery.trim() || undefined,
+        city: selectedCity === 'All' ? undefined : selectedCity,
+        type: selectedType === 'All' ? undefined : selectedType,
+        jobType: selectedJobType === 'All' ? undefined : selectedJobType,
+        skill: selectedSkill === 'All' ? undefined : selectedSkill,
+        minSalary: minSalary > 0 ? minSalary : undefined,
+        page,
+        pageSize,
+      }).then((result) => {
+        if (!isCurrent || requestId !== jobsRequestSequence.current) return;
+        const lastPage = Math.max(1, result.totalPages);
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
         }
-      }
-
-      // Type filter
-      if (selectedType !== 'All') {
-        if (job.jobType !== selectedType && job.workplaceType.toLowerCase() !== selectedType.toLowerCase()) {
-          return false;
+        setPageJobs(result.data);
+        setJobCount(result.count);
+      }).catch((error: unknown) => {
+        if (isCurrent && requestId === jobsRequestSequence.current) {
+          setPageError(error instanceof Error ? error.message : 'Job listings could not be loaded.');
         }
-      }
-      if (selectedJobType !== 'All' && job.jobType !== selectedJobType) return false;
+      }).finally(() => {
+        if (isCurrent && requestId === jobsRequestSequence.current) setPageLoading(false);
+      });
+    }, 250);
+    return () => {
+      isCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [searchQuery, selectedCity, selectedType, selectedJobType, selectedSkill, minSalary, page, retryVersion]);
 
-      // Skill filter
-      if (selectedSkill !== 'All') {
-        const hasSkill = job.skillRequirements.some(
-          s => s.skillName.toLowerCase() === selectedSkill.toLowerCase()
-        );
-        if (!hasSkill) return false;
-      }
+  useEffect(() => {
+    let isCurrent = true;
+    void api.getSkills()
+      .then((skills) => {
+        if (isCurrent) setSkillOptions(skills.map((skill) => skill.name));
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) setSkillCatalogError(error instanceof Error ? error.message : 'The skill catalog could not be loaded.');
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
-      // Salary filter
-      if (minSalary > 0 && (job.salaryMinETB || 0) < minSalary) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [jobs, searchQuery, selectedCity, selectedType, selectedJobType, selectedSkill, minSalary]);
-
-  const sortedJobs = useMemo(() => [...filteredJobs].sort((left, right) => {
+  const sortedJobs = useMemo(() => [...pageJobs].sort((left, right) => {
     if (sortBy === 'SKILL_OVERLAP') {
       const leftOverlap = left.skillRequirements.filter((requirement) => candidateSkills.has(requirement.skillName.toLowerCase())).length;
       const rightOverlap = right.skillRequirements.filter((requirement) => candidateSkills.has(requirement.skillName.toLowerCase())).length;
       if (rightOverlap !== leftOverlap) return rightOverlap - leftOverlap;
     }
     return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
-  }), [filteredJobs, candidateSkills, sortBy]);
-  const pageCount = Math.max(1, Math.ceil(sortedJobs.length / pageSize));
-  const visibleJobs = sortedJobs.slice((page - 1) * pageSize, page * pageSize);
+  }), [pageJobs, candidateSkills, sortBy]);
+  const pageCount = Math.max(1, Math.ceil(jobCount / pageSize));
+  const visibleJobs = sortedJobs;
 
   useEffect(() => {
     if (skipInitialPageReset.current) {
@@ -218,6 +232,7 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
     setSelectedSkill('All');
     setMinSalary(0);
     setSortBy('NEWEST');
+    setPage(1);
   };
 
   return (
@@ -373,21 +388,15 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Core Technology
               </label>
-              <div className="flex flex-wrap gap-1.5">
-                {availableSkills.map((skill) => (
-                  <button
-                    key={skill}
-                    onClick={() => setSelectedSkill(skill)}
-                    className={`px-2.5 py-1 text-xs rounded-md transition-colors cursor-pointer ${
-                      selectedSkill === skill
-                        ? 'bg-sky-600 text-white font-medium'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {skill}
-                  </button>
-                ))}
-              </div>
+              <select
+                value={selectedSkill}
+                onChange={(event) => setSelectedSkill(event.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="All">All skills</option>
+                {availableSkills.slice(1).map((skill) => <option key={skill} value={skill}>{skill}</option>)}
+              </select>
+              {skillCatalogError && <p className="mt-1 text-xs text-rose-700 dark:text-rose-300" role="alert">{skillCatalogError}</p>}
             </div>
 
             <div>
@@ -436,13 +445,13 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
           
           <div className="flex flex-col gap-3 border-b border-slate-200 pb-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Showing <strong className="text-slate-900 dark:text-white">{filteredJobs.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filteredJobs.length)} of {filteredJobs.length}</strong> matching vacancies
+              Showing <strong className="text-slate-900 dark:text-white">{jobCount ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, jobCount)} of {jobCount}</strong> matching vacancies
             </span>
             <label className="flex items-center gap-2">
               Sort by
               <select value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                 <option value="NEWEST">Newest</option>
-                <option value="SKILL_OVERLAP">Skills overlap</option>
+                <option value="SKILL_OVERLAP">Skills overlap (this page)</option>
               </select>
             </label>
             <span className="text-[11px]">
@@ -456,7 +465,16 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
             </div>
           )}
 
-          {filteredJobs.length === 0 ? (
+          {pageError && (
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200" role="alert">
+              <p>{pageError}</p>
+              <button type="button" onClick={() => setRetryVersion((version) => version + 1)} className="font-semibold underline">Try again</button>
+            </div>
+          )}
+
+          {pageLoading && <p className="text-xs text-slate-500 dark:text-slate-400" role="status">Updating job results…</p>}
+
+          {!pageError && jobCount === 0 && !pageLoading ? (
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
               <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto">
                 <Search className="w-5 h-5" />
@@ -474,8 +492,15 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
                 Reset All Filters
               </button>
             </div>
-          ) : (
-            visibleJobs.map((job) => {
+          ) : null}
+
+          {!pageError && pageLoading && visibleJobs.length === 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400" role="status">
+              Loading published opportunities…
+            </div>
+          )}
+
+          {!pageError && visibleJobs.map((job) => {
               // Quick estimate of matched skills count
               const matchedCount = job.skillRequirements.filter(
                 req => candidateSkills.has(req.skillName.toLowerCase())
@@ -508,7 +533,7 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
                     <div className="flex items-center gap-2 self-start bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-lg">
                       <div className="text-right">
                         <div className="text-xs font-bold text-slate-900 dark:text-white font-mono">
-                          {matchedCount} of {job.skillRequirements.length} skills
+                          {job.skillRequirements.length ? `${matchedCount} of ${job.skillRequirements.length} skills` : 'No catalog skills'}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400">On your profile</div>
                       </div>
@@ -524,7 +549,7 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
                     <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">
                       Specified Skill Requirements:
                     </div>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
+                    {job.skillRequirements.length ? <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
                       {job.skillRequirements.map((req, i) => {
                         const isHeld = candidateSkills.has(req.skillName.toLowerCase());
                         return (
@@ -538,7 +563,7 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
                           </span>
                         );
                       })}
-                    </div>
+                    </div> : <p className="text-xs text-slate-500 dark:text-slate-400">No catalog skills specified. Review the role qualifications and responsibilities.</p>}
                   </div>
 
                   {/* Footer Bar: Salary & View Action */}
@@ -581,10 +606,9 @@ export const JobListingsPage: React.FC<JobListingsPageProps> = ({
                   </div>
                 </div>
               );
-            })
-          )}
+            })}
 
-          {filteredJobs.length > pageSize && (
+          {!pageError && jobCount > pageSize && (
             <nav className="flex items-center justify-between gap-3 pt-2" aria-label="Job results pages">
               <button
                 onClick={() => setPage((current) => Math.max(1, current - 1))}

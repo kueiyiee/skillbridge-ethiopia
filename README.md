@@ -17,13 +17,13 @@ The public website is https://skillbridge-ethiopia-pi.vercel.app/
 
 - React 19, Vite, TypeScript, Tailwind CSS, Lucide
 - Node.js, Express, TypeScript, Zod
-- Drizzle ORM with mysql2 and MySQL 8.0.16+ (MySQL 8.4 LTS recommended)
+- Drizzle ORM with mysql2 and MySQL 8.0.16+ or MariaDB 10.11+ (MySQL 8.4 LTS recommended)
 - Optional server-side OpenAI and Gemini integration with bounded fallback
 - MySQL integration tests; PGlite has been removed
 
 ## Quick Start
 
-Requires Node.js 22.x or Node.js 20.19+, plus MySQL 8.0.16+ (MySQL 8.4 LTS recommended).
+Requires Node.js 22.x or Node.js 20.19+, plus MySQL 8.0.16+ or MariaDB 10.11+ (MySQL 8.4 LTS recommended).
 
 ```bash
 npm ci
@@ -87,6 +87,7 @@ The repository includes a cPanel Node.js/CloudLinux Passenger packaging path (`d
 - [API endpoint inventory](docs/API_INVENTORY.md)
 - [API reference](docs/api-reference.md)
 - [Database safety and setup](docs/database.md)
+- [XAMPP database setup, administrator provisioning, backup and restore](DATABASE_SETUP.md)
 - [Local development setup](docs/development-setup.md)
 - [cPanel deployment](docs/deployment-cpanel.md)
 - [Vercel + Render + cPanel deployment](docs/deployment-vercel-render-cpanel.md)

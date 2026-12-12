@@ -53,7 +53,7 @@ Passenger loads `app.js`, which imports the generated `server.js`. For direct pr
 
 For a newly created, empty MySQL database only, back it up if applicable and apply the MySQL baseline explicitly with `node migrate.js`. Never apply the MySQL baseline to the PostgreSQL source database. Existing production data needs a separately reviewed export, transformation, import, and reconciliation before switching `DATABASE_URL`; no data-transfer script has been run.
 
-To provision the administrator, set `ADMIN_USERNAME=admin@skillbridge.ss` and a strong `ADMIN_PASSWORD` in the protected host environment temporarily, then run `node admin-provision.js` once and remove `ADMIN_PASSWORD`. Do not save the password to a deployment file, source control, frontend environment variable, or log.
+To map or provision the administrator, temporarily set `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_USERNAME`, and `ADMIN_BOOTSTRAP_PASSWORD` in the protected host environment, then run `node admin-provision.js` explicitly and remove the variables. The password must be at least 16 characters and is stored as Argon2id. A single existing administrator is mapped in place with its ID, role, and related records preserved; a matching active account is left unchanged on retry. The command backs up user-linked records before a mapping update and refuses email/username conflicts or ambiguity. A first administrator is created only when the `users` table is empty; it is active and records `admin_manual` email-verification evidence as part of this operator-authorized initialization. The provisioner is not run on app startup. Do not save the password to a deployment file, source control, frontend environment variable, or log.
 
 ## Verify and Diagnose
 

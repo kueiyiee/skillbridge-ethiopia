@@ -37,10 +37,10 @@ export class MysqlRateLimitStore implements Store {
     const keyHash = this.hashKey(key);
     await this.query(
       `INSERT INTO auth_login_rate_limits (keyHash, hits, expiresAt)
-       VALUES (?, 1, TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)))
+       VALUES ($1, 1, TIMESTAMPADD(MICROSECOND, $2, UTC_TIMESTAMP(3)))
        ON DUPLICATE KEY UPDATE
          hits = IF(expiresAt <= UTC_TIMESTAMP(3), 1, hits + 1),
-         expiresAt = IF(expiresAt <= UTC_TIMESTAMP(3), TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)), expiresAt)`,
+         expiresAt = IF(expiresAt <= UTC_TIMESTAMP(3), TIMESTAMPADD(MICROSECOND, $3, UTC_TIMESTAMP(3)), expiresAt)`,
       [keyHash, this.windowMs * 1000, this.windowMs * 1000],
     );
 
@@ -48,7 +48,7 @@ export class MysqlRateLimitStore implements Store {
       `SELECT hits,
               GREATEST(TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(3), expiresAt), 0) AS remainingMicros
        FROM auth_login_rate_limits
-       WHERE keyHash = ?`,
+       WHERE keyHash = $1`,
       [keyHash],
     );
     const row = result.rows[0];
@@ -62,13 +62,13 @@ export class MysqlRateLimitStore implements Store {
 
   async decrement(key: string): Promise<void> {
     await this.query(
-      'UPDATE auth_login_rate_limits SET hits = GREATEST(hits - 1, 0) WHERE keyHash = ?',
+      'UPDATE auth_login_rate_limits SET hits = GREATEST(hits - 1, 0) WHERE keyHash = $1',
       [this.hashKey(key)],
     );
   }
 
   async resetKey(key: string): Promise<void> {
-    await this.query('DELETE FROM auth_login_rate_limits WHERE keyHash = ?', [this.hashKey(key)]);
+    await this.query('DELETE FROM auth_login_rate_limits WHERE keyHash = $1', [this.hashKey(key)]);
   }
 
   shutdown(): void {

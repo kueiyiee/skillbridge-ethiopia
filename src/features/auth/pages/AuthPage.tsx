@@ -149,13 +149,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login', onNav
             Bridging Talent to Opportunity Through Verified Skills.
           </p>
           <div className="mt-8 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-app-border bg-app-surface-secondary text-app-text-primary">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-app-primary/20 bg-app-primary-subtle text-app-primary">
               <User className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="auth-copy text-sm">Create a profile that makes your skills visible.</span>
           </div>
           <div className="mt-4 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-app-border bg-app-surface-secondary text-app-text-primary">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-app-primary/20 bg-app-primary-subtle text-app-primary">
               <Building2 className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="auth-copy text-sm">Connect employers with relevant talent.</span>
@@ -209,7 +209,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login', onNav
                         className="peer sr-only"
                       />
                       <span className={`auth-role-card flex min-h-[92px] h-full gap-2.5 rounded-xl p-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-app-focus ${selected ? 'is-selected' : 'hover:bg-app-surface-secondary'}`}>
-                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-app-border bg-app-surface-secondary text-app-text-primary">
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-app-primary/20 bg-app-primary-subtle text-app-primary">
                           <Icon className="h-4 w-4" aria-hidden="true" />
                         </span>
                         <span className="min-w-0">

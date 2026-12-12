@@ -5,13 +5,8 @@ import { JobsError } from './jobs.errors';
 import type { JobCreationInput, JobRow, JobSearchFilters, JobStatus } from './jobs.types';
 
 export const jobsRepository = {
-  async list(filters: JobSearchFilters): Promise<JobRow[]> {
-    let sql = `
-      SELECT j.*,
-             e."companyName" AS "employerName",
-             e."isApproved" AS "employerVerified",
-             e.industry AS "employerIndustry",
-             (SELECT count(*) FROM job_applications ja WHERE ja."jobId" = j.id AND ja."archivedAt" IS NULL) AS "applicantsCount"
+  async list(filters: JobSearchFilters): Promise<{ rows: JobRow[]; count: number }> {
+    let fromAndWhere = `
       FROM jobs j
       JOIN employer_profiles e ON j."employerId" = e.id
       JOIN users u ON u.id = e."userId"
@@ -23,7 +18,7 @@ export const jobsRepository = {
 
     if (filters.q) {
       params.push(`%${filters.q.toLowerCase()}%`);
-      sql += ` AND (
+      fromAndWhere += ` AND (
         LOWER(j.title) LIKE $${params.length}
         OR LOWER(j.summary) LIKE $${params.length}
         OR LOWER(e."companyName") LIKE $${params.length}
@@ -41,24 +36,58 @@ export const jobsRepository = {
         const normalizedMatches = locationMatches.map((match: string) => match.toLowerCase());
         params.push(...normalizedMatches);
         const placeholders = normalizedMatches.map((_: string, index: number) => `LOWER(COALESCE(j.city, '')) = $${params.length - normalizedMatches.length + index + 1}`).join(' OR ');
-        sql += ` AND (${placeholders})`;
+        fromAndWhere += ` AND (${placeholders})`;
       } else {
         params.push(filters.city.toLowerCase());
-        sql += ` AND LOWER(COALESCE(j.city, '')) = $${params.length}`;
+        fromAndWhere += ` AND LOWER(COALESCE(j.city, '')) = $${params.length}`;
       }
     }
     if (filters.type && filters.type !== 'All') {
       params.push(filters.type);
-      sql += ` AND (j."jobType" = $${params.length} OR j."workplaceType" = $${params.length})`;
+      fromAndWhere += ` AND (j."jobType" = $${params.length} OR j."workplaceType" = $${params.length})`;
+    }
+    if (filters.jobType) {
+      params.push(filters.jobType);
+      fromAndWhere += ` AND j."jobType" = $${params.length}`;
+    }
+    if (filters.skill && filters.skill !== 'All') {
+      params.push(filters.skill.toLowerCase());
+      fromAndWhere += ` AND EXISTS (
+        SELECT 1
+        FROM job_skill_requirements jsr
+        JOIN skills s ON s.id = jsr."skillId"
+        WHERE jsr."jobId" = j.id AND LOWER(s.name) = $${params.length}
+      )`;
     }
     if (filters.minSalary && filters.minSalary > 0) {
       params.push(filters.minSalary);
-      sql += ` AND (j."salaryMinETB" >= $${params.length} OR j."salaryMinETB" IS NULL)`;
+      fromAndWhere += ` AND (j."salaryMinETB" >= $${params.length} OR j."salaryMinETB" IS NULL)`;
     }
 
-    sql += ' ORDER BY j."createdAt" DESC';
-    const result = await db.query<JobRow>(sql, params);
-    return result.rows;
+    const page = filters.page ?? 1;
+    const pageSize = filters.pageSize ?? 10;
+    const countResult = await db.query<{ total: number | string }>(
+      `SELECT COUNT(*) AS total ${fromAndWhere}`,
+      params,
+    );
+    const count = Number(countResult.rows[0]?.total);
+    if (!Number.isSafeInteger(count) || count < 0) {
+      throw new Error('Public job count query returned an invalid result.');
+    }
+
+    const pageParams = [...params, pageSize, (page - 1) * pageSize];
+    const result = await db.query<JobRow>(
+      `SELECT j.*,
+              e."companyName" AS "employerName",
+              e."isApproved" AS "employerVerified",
+              e.industry AS "employerIndustry",
+              (SELECT count(*) FROM job_applications ja WHERE ja."jobId" = j.id AND ja."archivedAt" IS NULL) AS "applicantsCount"
+       ${fromAndWhere}
+       ORDER BY j."createdAt" DESC, j.id ASC
+       LIMIT $${pageParams.length - 1} OFFSET $${pageParams.length}`,
+      pageParams,
+    );
+    return { rows: result.rows, count };
   },
 
   async findByIdForViewer(jobId: string, userId: string | null, role: string | null): Promise<JobRow | undefined> {
@@ -94,6 +123,32 @@ export const jobsRepository = {
     return result.rows;
   },
 
+  async getSkillRequirementsByJobIds(jobIds: string[]): Promise<Map<string, JobRow[]>> {
+    const requirementsByJobId = new Map<string, JobRow[]>();
+    if (jobIds.length === 0) return requirementsByJobId;
+
+    const batchSize = 500;
+    for (let offset = 0; offset < jobIds.length; offset += batchSize) {
+      const batch = jobIds.slice(offset, offset + batchSize);
+      const placeholders = batch.map((_, index) => `$${index + 1}`).join(', ');
+      const result = await db.query<JobRow>(
+        `SELECT jsr.*, s.name AS "skillName", s.category
+         FROM job_skill_requirements jsr
+         JOIN skills s ON jsr."skillId" = s.id
+         WHERE jsr."jobId" IN (${placeholders})
+         ORDER BY jsr."jobId", jsr.id`,
+        batch,
+      );
+      for (const requirement of result.rows) {
+        const jobId = String(requirement.jobId);
+        const current = requirementsByJobId.get(jobId);
+        if (current) current.push(requirement);
+        else requirementsByJobId.set(jobId, [requirement]);
+      }
+    }
+    return requirementsByJobId;
+  },
+
   async incrementViews(jobId: string): Promise<void> {
     await db.query('UPDATE jobs SET "viewsCount" = "viewsCount" + 1 WHERE id = $1', [jobId]);
   },
@@ -122,7 +177,7 @@ export const jobsRepository = {
           jobId,
           employerId,
           data.title,
-          data.department || 'Engineering',
+          data.department?.trim() || null,
           data.jobType,
           data.city,
           data.workplaceType,
@@ -185,7 +240,7 @@ export const jobsRepository = {
          WHERE id = $14`,
         [
           data.title,
-          data.department || 'Engineering',
+          data.department?.trim() || null,
           data.jobType,
           data.city,
           data.workplaceType,

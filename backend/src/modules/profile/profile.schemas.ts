@@ -36,6 +36,6 @@ export const profileUpdateSchema = z.object({
 });
 
 export const profileImageSchema = z.object({
-  kind: z.enum(['avatar', 'cover']),
+  kind: z.enum(['avatar', 'cover', 'logo']),
   data: z.string().min(1).max(7_000_000),
 });

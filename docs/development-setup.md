@@ -4,10 +4,10 @@
 
 - Node.js 22.x, or 20.19+
 - npm
-- MySQL 8.0.16+ configured in `DATABASE_URL` (MySQL 8.4 LTS recommended)
+- MySQL 8.0.16+ or MariaDB 10.11+ configured in `DATABASE_URL` (MySQL 8.4 LTS recommended)
 - A unique `JWT_SECRET`; at least 32 characters is required in production
 
-Use an isolated local database. Do not point local development at production. The app requires a MySQL-compatible server and has no mock or embedded database fallback. XAMPP currently bundles MariaDB 10.4.32 in this environment; it can be used for local smoke tests, but it is older than the supported MySQL 8.0.16+ target. CI runs the migration suite against MySQL 8.4.
+Use an isolated local database. Do not point local development at production. The app requires a supported MySQL-compatible server and has no mock or embedded database fallback. XAMPP MariaDB 10.11.19 is supported after passing the migration and integration checks; CI also runs the migration suite against MySQL 8.4.
 
 ## Install and Configure
 
@@ -28,19 +28,20 @@ npm run db:inspect
 npm run dev
 ```
 
-For separate terminals, start `npm run dev:backend` first, then `npm run dev:frontend`. Vite serves the UI on port 5173 and proxies `/api` requests to `http://127.0.0.1:3000`; set `API_PROXY_TARGET` in the shell if the backend uses a different URL. The integrated `npm run dev` remains the default single-process option.
+Use either the integrated `npm run dev` or the two-process `npm run dev:backend` and `npm run dev:frontend` setup; do not start both setups at once. The integrated command serves Express and Vite from one process on port 3000, with Vite's HMR WebSocket on port 24678. In the two-process setup, the backend does not create an embedded Vite server; the standalone Vite process serves the UI on port 5173 and proxies `/api` requests to `http://127.0.0.1:3000`. Set `API_PROXY_TARGET` in the shell if the backend uses a different URL. The selected ports must be available before startup; the server reports an explicit error if another process owns a required port.
 
-To provision the administrator once, enter its password at a hidden PowerShell prompt and keep it only in the temporary shell environment:
+Configure email verification (including `RESEND_API_KEY`, `OTP_FROM_EMAIL`, `EMAIL_OTP_SECRET`, and `EMAIL_VERIFICATION_URL`) before provisioning. The bootstrap email defaults to `admin@skillbridge.org`. Enter the password at a hidden prompt:
 
 ```powershell
-$env:ADMIN_USERNAME = "admin@skillbridge.ss"
+$env:ADMIN_BOOTSTRAP_EMAIL = Read-Host "Administrator email"
 $securePassword = Read-Host "Administrator password" -AsSecureString
-$env:ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+$env:ADMIN_BOOTSTRAP_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
 npm run admin:provision
-Remove-Item Env:ADMIN_PASSWORD
+Remove-Item Env:ADMIN_BOOTSTRAP_EMAIL, Env:ADMIN_BOOTSTRAP_PASSWORD
+Remove-Variable securePassword
 ```
 
-The provisioner creates an active `ADMIN` account only when no administrator or conflicting account exists. It stores a bcrypt hash with work factor 12 and never prints the password or hash. The password is not available to this session, so run this command in the shell after entering the separately supplied secret.
+The provisioner maps a single existing administrator to the configured email/username and updates its password hash while preserving its ID, role, and related records. If it is already mapped and active, rerunning the command does not reset its password. Before a mapping update, it backs up the administrator row and user-linked records under ignored `.admin-backups/`. It refuses email/username conflicts, multiple administrators, and creating an account in a populated `users` table. Only when `users` is empty does it create the first administrator, active with `admin_manual` email-verification evidence recorded in the audit log. Passwords are hashed with Argon2id; legacy bcrypt hashes remain verifiable and are upgraded on successful login. The command never prints a password or hash and is not run automatically at application startup.
 
 ## Checks
 
@@ -63,5 +64,6 @@ The integration command only accepts local MySQL-compatible servers and database
 
 - Missing `DATABASE_URL`/`JWT_SECRET` stops startup with variable names only.
 - A MySQL connection failure stops startup before opening the listener; check the host, port, URL-encoded password, database grants, TLS requirements, and host network access.
+- Employer verification uploads use ClamAV at `CLAMAV_HOST:CLAMAV_PORT` (default port `3310`). Keep the scanner bound to a private interface and its malware definitions current. Development uploads may continue if ClamAV is missing or unavailable; the response and audit log identify them as unscanned. Production uploads fail closed until ClamAV returns a clean verdict.
 - `/api/health` checks API liveness; `/api/health/ready` checks MySQL with `SELECT 1`.
 - No command in the normal development/start flow applies migrations or seed data. Apply migrations explicitly to a verified fresh MySQL database only.

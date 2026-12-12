@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { db } from '../../infrastructure/database/drizzle';
 import { getPasswordHash } from './auth.repository';
 import { AuthError } from './auth.errors';
+import { verifyPasswordHash } from './password-hasher';
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const STEP_SECONDS = 30;
@@ -103,7 +103,7 @@ function recoveryHash(code: string): string {
 
 async function assertCurrentPassword(userId: string, password: string) {
   const hash = await getPasswordHash(userId);
-  if (!hash || !(await bcrypt.compare(password, hash))) {
+  if (!hash || !(await verifyPasswordHash(password, hash))) {
     throw new AuthError('Current password is incorrect.', 401);
   }
 }

@@ -4,7 +4,7 @@ Thanks for helping improve SKILLBRIDGE Ethiopia. Please use a focused branch and
 
 ## Local development
 
-1. Use Node.js 22.x (or 20.19+) and MySQL 8.0.16+.
+1. Use Node.js 22.x (or 20.19+) and MySQL 8.0.16+ or MariaDB 10.11+.
 2. Run `npm ci` and copy `.env.example` to `.env`.
 3. Configure an isolated development database and a unique local `JWT_SECRET`; never use production credentials or data.
 4. Apply migrations with `npm run db:migrate`, then start with `npm run dev`.
@@ -22,7 +22,7 @@ npm run build
 npm run build:server
 ```
 
-Database integration tests use `npm run test:integration` and require a disposable local MySQL database with `test` in its name via `TEST_DATABASE_URL`. Never run them against a production or shared database. The GitHub Actions workflow runs these tests against its own isolated MySQL service.
+Database integration tests use `npm run test:integration` and require a disposable local MySQL/MariaDB database with `test` in its name via `TEST_DATABASE_URL`. Never run them against a production or shared database. The GitHub Actions workflow runs these tests against its own isolated MySQL service.
 
 ## Pull requests
 

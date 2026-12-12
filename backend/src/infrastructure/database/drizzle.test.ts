@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
-import { identifyDatabaseEngine, prepareMysqlQuery } from './drizzle';
-import { expectedMigrationNames } from './migrate';
+import { applicationTables, identifyDatabaseEngine, prepareMysqlQuery } from './drizzle';
+import { assertSupportedDatabaseVersion, expectedMigrationNames } from './migrate';
 
 test('prepares MySQL identifiers and repeated numbered parameters', () => {
   const prepared = prepareMysqlQuery(
@@ -29,8 +29,25 @@ test('identifies the actual MySQL-compatible database engine', () => {
   assert.equal(identifyDatabaseEngine('8.4.0'), 'MySQL');
 });
 
+test('accepts supported MySQL and MariaDB releases and rejects unsupported versions', () => {
+  assert.doesNotThrow(() => assertSupportedDatabaseVersion('8.0.16'));
+  assert.doesNotThrow(() => assertSupportedDatabaseVersion('10.11.19-MariaDB'));
+  assert.throws(() => assertSupportedDatabaseVersion('10.4.32-MariaDB'), /MariaDB 10\.11\+/);
+  assert.throws(() => assertSupportedDatabaseVersion('8.0.15'), /MySQL 8\.0\.16\+/);
+});
+
+test('runtime health inventory covers every table created by the registered migrations', async () => {
+  const migrationRoot = new URL('../../../../prisma/migrations/', import.meta.url);
+  const createdTables = new Set<string>();
+  for (const migrationName of expectedMigrationNames) {
+    const sql = await readFile(new URL(`${migrationName}/migration.sql`, migrationRoot), 'utf8');
+    for (const [, tableName] of sql.matchAll(/CREATE TABLE `([^`]+)`/g)) createdTables.add(tableName);
+  }
+  assert.deepEqual([...applicationTables].sort(), [...createdTables].sort());
+});
+
 test('recent migrations preserve security and feature ordering', () => {
-  assert.deepEqual(expectedMigrationNames.slice(-13), [
+  assert.deepEqual(expectedMigrationNames.slice(-14), [
     '20261022000200_email_otp_verification',
     '20261023000100_shared_login_rate_limits',
     '20261023000200_admin_email_verification',
@@ -44,6 +61,7 @@ test('recent migrations preserve security and feature ordering', () => {
     '20261112000200_authenticator_mfa',
     '20261129000100_unified_communications',
     '20261129000200_auth_session_registry',
+    '20261212000100_integrated_recruitment_events',
   ]);
 });
 
@@ -87,7 +105,7 @@ test('registered password reset migration adds the auth version required by logi
 
 test('registered application messaging migration stores scoped, readable conversations', async () => {
   const migrationName = '20261025000100_application_messaging';
-  assert.equal(expectedMigrationNames.at(-7), migrationName);
+  assert.equal(expectedMigrationNames.at(-8), migrationName);
 
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
@@ -103,7 +121,7 @@ test('registered application messaging migration stores scoped, readable convers
 
 test('registered recruitment workflow migration adds shortlist/hired stages and private, idempotent batch delivery', async () => {
   const migrationName = '20261025000200_employer_recruitment_workflow';
-  assert.equal(expectedMigrationNames.at(-6), migrationName);
+  assert.equal(expectedMigrationNames.at(-7), migrationName);
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
     'utf8',
@@ -116,7 +134,7 @@ test('registered recruitment workflow migration adds shortlist/hired stages and 
 });
 test('registered unified communication migration stores role-based messages and per-user receipts', async () => {
   const migrationName = '20261129000100_unified_communications';
-  assert.equal(expectedMigrationNames.at(-2), migrationName);
+  assert.equal(expectedMigrationNames.at(-3), migrationName);
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
     'utf8',
@@ -130,7 +148,7 @@ test('registered unified communication migration stores role-based messages and 
 
 test('registered auth session migration persists device metadata and supports remote revocation', async () => {
   const migrationName = '20261129000200_auth_session_registry';
-  assert.equal(expectedMigrationNames.at(-1), migrationName);
+  assert.equal(expectedMigrationNames.at(-2), migrationName);
   const migrationSql = await readFile(
     new URL(`../../../../prisma/migrations/${migrationName}/migration.sql`, import.meta.url),
     'utf8',

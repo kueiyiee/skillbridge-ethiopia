@@ -29,6 +29,7 @@ uploads/
 /.npmrc
 /.pypirc
 /.netrc
+/.admin-backups/
 
 # Generated cPanel bundles.
 /server.js

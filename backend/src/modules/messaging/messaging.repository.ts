@@ -38,10 +38,28 @@ export interface ApplicationMessageRow {
   subject: string | null;
   body: string;
   dueAt: string | null;
+  recruitmentEventId: string | null;
+  eventDocumentId: string | null;
   actionStatus: string;
   readAt: string | null;
   createdAt: string;
   senderName: string;
+}
+
+function getBulkTargetStatus(kind: EmployerBulkMessageInput['kind']): ApplicationStatus | null {
+  if (kind === 'SHORTLISTED') return 'SHORTLISTED';
+  if (kind === 'ASSESSMENT_REQUEST') return 'TECHNICAL_ASSESSMENT';
+  return null;
+}
+
+function renderBulkMessageTemplate(template: string, thread: ApplicationThreadRow): string {
+  const values: Record<string, string> = {
+    applicant_name: thread.candidateName,
+    job_title: thread.jobTitle,
+    organisation_name: thread.employerName,
+    organization_name: thread.employerName,
+  };
+  return template.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (placeholder, name: string) => values[name.toLowerCase()] ?? placeholder);
 }
 
 export async function findApplicationThread(applicationId: string): Promise<ApplicationThreadRow | undefined> {
@@ -104,7 +122,8 @@ export async function listApplicationThreads(userId: string, role: MessagingRole
 export async function listApplicationMessages(applicationId: string): Promise<ApplicationMessageRow[]> {
   const result = await db.query<ApplicationMessageRow>(
     `SELECT m.id, m."applicationId", m."senderUserId", m."recipientUserId", m.kind,
-            m.subject, m.body, m."dueAt", m."actionStatus", m."readAt", m."createdAt",
+            m.subject, m.body, m."dueAt", m."recruitmentEventId", m."eventDocumentId",
+            m."actionStatus", m."readAt", m."createdAt",
             u."fullName" AS "senderName"
      FROM application_messages m JOIN users u ON u.id = m."senderUserId"
      WHERE m."applicationId" = $1 ORDER BY m."createdAt" ASC, m.id ASC`,
@@ -132,11 +151,7 @@ export async function sendApplicationMessage(input: EmployerMessageInput & {
     assertApplicationParticipant(thread, input.userId, input.role);
     const recipientUserId = input.role === 'JOB_SEEKER' ? thread.employerUserId : thread.candidateUserId;
     if (input.role === 'EMPLOYER') {
-      const targetStatus = input.kind === 'INTERVIEW_INVITATION'
-        ? 'INTERVIEW_SCHEDULED'
-        : input.kind === 'ASSESSMENT_REQUEST'
-          ? 'TECHNICAL_ASSESSMENT'
-          : null;
+      const targetStatus = getBulkTargetStatus(input.kind);
       if (targetStatus && thread.applicationStatus !== targetStatus) {
         assertApplicationStatusTransition(thread.applicationStatus as ApplicationStatus, targetStatus);
         await query(
@@ -153,11 +168,10 @@ export async function sendApplicationMessage(input: EmployerMessageInput & {
     await query(
       `INSERT INTO application_messages
        (id, "applicationId", "senderUserId", "recipientUserId", kind, subject, body, "dueAt", "actionStatus", "createdAt")
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, 'NONE', CURRENT_TIMESTAMP)`,
       [
         `msg-${randomUUID()}`, input.applicationId, input.userId, recipientUserId, input.kind,
-        input.subject || null, input.body, input.dueAt || null,
-        input.kind === 'INTERVIEW_INVITATION' ? 'PENDING' : 'NONE',
+        input.subject || null, input.body,
       ],
     );
   });
@@ -172,7 +186,6 @@ export async function sendBulkApplicationMessages(
     kind: input.kind,
     subject: input.subject?.trim() || null,
     body: input.body.trim(),
-    dueAt: input.dueAt || null,
   })).digest('hex');
 
   return db.transaction(async ({ query }) => {
@@ -186,11 +199,7 @@ export async function sendBulkApplicationMessages(
       if (['REJECTED', 'WITHDRAWN', 'HIRED'].includes(thread.applicationStatus)) {
         throw new MessagingError('Messages can only be sent to active application recipients.', 409);
       }
-      const targetStatus = input.kind === 'INTERVIEW_INVITATION'
-        ? 'INTERVIEW_SCHEDULED'
-        : input.kind === 'ASSESSMENT_REQUEST'
-          ? 'TECHNICAL_ASSESSMENT'
-          : null;
+      const targetStatus = getBulkTargetStatus(input.kind);
       if (targetStatus && thread.applicationStatus !== targetStatus) {
         assertApplicationStatusTransition(thread.applicationStatus as ApplicationStatus, targetStatus);
       }
@@ -220,13 +229,12 @@ export async function sendBulkApplicationMessages(
     if (batch.completedAt) {
       return { duplicate: true, recipientCount: Number(batch.recipientCount) };
     }
+    if (input.kind === 'SHORTLISTED' && threads.some((thread) => thread.applicationStatus === 'SHORTLISTED')) {
+      throw new MessagingError('Only applications not yet shortlisted can be added to a new shortlist batch.', 409);
+    }
 
     for (const thread of threads) {
-      const targetStatus = input.kind === 'INTERVIEW_INVITATION'
-        ? 'INTERVIEW_SCHEDULED'
-        : input.kind === 'ASSESSMENT_REQUEST'
-          ? 'TECHNICAL_ASSESSMENT'
-          : null;
+      const targetStatus = getBulkTargetStatus(input.kind);
       if (targetStatus && thread.applicationStatus !== targetStatus) {
         await query(
           'UPDATE job_applications SET status = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE id = $2',
@@ -237,7 +245,7 @@ export async function sendBulkApplicationMessages(
         `INSERT INTO application_messages
          (id, "applicationId", "senderUserId", "recipientUserId", "deliveryBatchId",
           kind, subject, body, "dueAt", "actionStatus", "createdAt")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, 'NONE', CURRENT_TIMESTAMP)`,
         [
           `msg-${randomUUID()}`,
           thread.applicationId,
@@ -245,10 +253,8 @@ export async function sendBulkApplicationMessages(
           thread.candidateUserId,
           input.requestId,
           input.kind,
-          input.subject?.trim() || null,
-          input.body.trim(),
-          input.dueAt || null,
-          input.kind === 'INTERVIEW_INVITATION' ? 'PENDING' : 'NONE',
+          input.subject ? renderBulkMessageTemplate(input.subject.trim(), thread) : null,
+          renderBulkMessageTemplate(input.body.trim(), thread),
         ],
       );
     }
@@ -259,7 +265,7 @@ export async function sendBulkApplicationMessages(
     await query(
       `INSERT INTO platform_audit_logs (id, "userId", action, "entityType", "entityId", details)
        VALUES ($1, $2, 'CANDIDATE_BULK_MESSAGE_SENT', 'EmployerMessageBatch', $3, $4)`,
-      [`audit-${randomUUID()}`, input.userId, input.requestId, `${input.kind} delivered individually to ${threads.length} application recipient(s).${input.kind === 'INTERVIEW_INVITATION' ? ' Application stages moved to INTERVIEW_SCHEDULED.' : input.kind === 'ASSESSMENT_REQUEST' ? ' Application stages moved to TECHNICAL_ASSESSMENT.' : ''}`],
+      [`audit-${randomUUID()}`, input.userId, input.requestId, `${input.kind} delivered individually to ${threads.length} application recipient(s).${getBulkTargetStatus(input.kind) ? ` Application stages moved to ${getBulkTargetStatus(input.kind)}.` : ''}`],
     );
     return { duplicate: false, recipientCount: threads.length };
   });

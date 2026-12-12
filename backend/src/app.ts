@@ -14,6 +14,7 @@ import { db } from './infrastructure/database/drizzle';
 
 export async function createApp() {
   const app = express();
+  let closeDevelopmentServer: () => Promise<void> = async () => {};
   if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
   const isProduction = process.env.NODE_ENV === 'production';
@@ -98,14 +99,17 @@ export async function createApp() {
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
-  } else if (!isProduction) {
+  } else if (process.env.SKILLBRIDGE_INTEGRATED_VITE === 'true') {
     const { createServer } = await import('vite');
     const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });
+    closeDevelopmentServer = () => vite.close();
     app.use(vite.middlewares);
   }
 
   app.use(errorHandler);
 
   console.log(`[SKILLBRIDGE] ${isProduction ? 'Production' : 'Development'} app configured for port ${port}.`);
-  return app;
+  return Object.assign(app, {
+    closeDevelopmentServer: () => closeDevelopmentServer(),
+  });
 }

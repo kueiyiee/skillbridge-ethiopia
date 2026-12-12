@@ -28,3 +28,13 @@ test('recommendation explanation does not invent missing scoring details', () =>
   assert.match(markup, /detailed match explanation is not available/);
   assert.doesNotMatch(markup, /Score =/);
 });
+
+test('recommendation explanation hides skill alignment when a role has no catalog skill criteria', () => {
+  const markup = renderToStaticMarkup(
+    <RecommendationExplanation
+      scoringBreakdown={{ skillScore: 0, skillWeight: 0, experienceScore: 100, experienceWeight: 1, formula: 'Score = experience only' }}
+    />,
+  );
+  assert.doesNotMatch(markup, /Skill alignment/);
+  assert.match(markup, /Experience alignment/);
+});

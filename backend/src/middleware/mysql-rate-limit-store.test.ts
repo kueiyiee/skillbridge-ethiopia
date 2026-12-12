@@ -90,14 +90,14 @@ test('stores a keyed hash instead of the client IP', async () => {
       shared.statements.filter((statement) => statement.includes('keyHash')),
       [
         'INSERT INTO auth_login_rate_limits (keyHash, hits, expiresAt)\n' +
-          '       VALUES (?, 1, TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)))\n' +
+          '       VALUES ($1, 1, TIMESTAMPADD(MICROSECOND, $2, UTC_TIMESTAMP(3)))\n' +
           '       ON DUPLICATE KEY UPDATE\n' +
           '         hits = IF(expiresAt <= UTC_TIMESTAMP(3), 1, hits + 1),\n' +
-          '         expiresAt = IF(expiresAt <= UTC_TIMESTAMP(3), TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)), expiresAt)',
+          '         expiresAt = IF(expiresAt <= UTC_TIMESTAMP(3), TIMESTAMPADD(MICROSECOND, $3, UTC_TIMESTAMP(3)), expiresAt)',
           'SELECT hits,\n' +
             '              GREATEST(TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(3), expiresAt), 0) AS remainingMicros\n' +
             '       FROM auth_login_rate_limits\n' +
-            '       WHERE keyHash = ?',
+            '       WHERE keyHash = $1',
       ],
     );
     assert.ok(!shared.statements.join(' ').includes('203.0.113.4'));

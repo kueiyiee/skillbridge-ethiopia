@@ -31,9 +31,49 @@ export interface ApplicationMessage {
   subject: string | null;
   body: string;
   dueAt: string | null;
+  recruitmentEventId?: string | null;
+  eventDocumentId?: string | null;
   actionStatus: 'NONE' | 'PENDING' | 'ACCEPTED' | 'DECLINED';
   readAt: string | null;
   createdAt: string;
+}
+
+export interface RecruitmentEventParticipant {
+  applicationId: string;
+  candidateName: string;
+  jobTitle: string;
+  responseStatus: 'NONE' | 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  documents: Array<{
+    reference: string;
+    version: number;
+    status: 'VALID' | 'SUPERSEDED' | 'REVOKED';
+  }>;
+}
+
+export interface RecruitmentEvent {
+  id: string;
+  eventType: 'INTERVIEW' | 'EXAMINATION';
+  title: string;
+  startsAt: string;
+  endsAt: string | null;
+  timeZone: string;
+  location: string | null;
+  instructions: string | null;
+  status: 'SCHEDULED' | 'CANCELLED';
+  participantCount: number;
+  acceptedCount: number;
+  declinedCount: number;
+  participants: RecruitmentEventParticipant[];
+}
+
+export interface RecruitmentEventAnalytics {
+  scheduledEvents: number;
+  upcomingInterviews: number;
+  upcomingExaminations: number;
+  totalInvitations: number;
+  acceptedInvitations: number;
+  declinedInvitations: number;
+  pendingInterviewResponses: number;
 }
 
 export interface ApplicationMessageThread {
@@ -164,6 +204,31 @@ function requireArray<T>(value: unknown, description: string): T[] {
   return value;
 }
 
+async function fetchPublicJobPage(params: PublicJobSearchParams = {}): Promise<PublicJobPage> {
+  const query = new URLSearchParams();
+  for (const key of ['q', 'city', 'type', 'jobType', 'skill'] as const) {
+    const value = params[key];
+    if (value) query.set(key, value);
+  }
+  if (params.minSalary !== undefined) query.set('minSalary', params.minSalary.toString());
+  query.set('page', String(params.page ?? 1));
+  query.set('pageSize', String(params.pageSize ?? 10));
+
+  const res = await fetch(`/api/jobs?${query.toString()}`, { headers: getHeaders(false) });
+  const response = await safeJson(res, 'Fetch jobs failed');
+  const data = requireArray<Job>(response.data, 'Fetch jobs');
+  const { count, page, pageSize, totalPages } = response;
+  if (
+    !Number.isSafeInteger(count) || count < 0
+    || !Number.isSafeInteger(page) || page < 1
+    || !Number.isSafeInteger(pageSize) || pageSize < 1
+    || !Number.isSafeInteger(totalPages) || totalPages < 0
+  ) {
+    throw new Error('Fetch jobs returned invalid pagination metadata.');
+  }
+  return { data, count, page, pageSize, totalPages };
+}
+
 export interface PublicReportVerification {
   reportId: string;
   reportTitle: string;
@@ -178,6 +243,25 @@ export interface PublicReportVerification {
 export interface AdminPageResult<T> {
   count: number;
   data: T[];
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface PublicJobSearchParams {
+  q?: string;
+  city?: string;
+  type?: string;
+  jobType?: string;
+  skill?: string;
+  minSalary?: number;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PublicJobPage {
+  count: number;
+  data: Job[];
   page: number;
   pageSize: number;
   totalPages: number;
@@ -222,6 +306,10 @@ export interface EmployerVerificationDocument {
   submittedAt: string;
   reviewedAt: string | null;
   reviewerName?: string | null;
+  malwareScan?: {
+    scanned: boolean;
+    engine: 'clamav' | 'not-configured' | 'unavailable';
+  };
 }
 
 export interface EmployerVerificationHistoryItem {
@@ -456,7 +544,7 @@ export const api = {
     return data.data;
   },
 
-  async uploadProfileImage(kind: 'avatar' | 'cover', data: string, onProgress?: (progress: number) => void): Promise<{ kind: string; url: string }> {
+  async uploadProfileImage(kind: 'avatar' | 'cover' | 'logo', data: string, onProgress?: (progress: number) => void): Promise<{ kind: string; url: string }> {
     return new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
       request.open('POST', '/api/profile/me/image');
@@ -484,7 +572,7 @@ export const api = {
     });
   },
 
-  async removeProfileImage(kind: 'avatar' | 'cover'): Promise<void> {
+  async removeProfileImage(kind: 'avatar' | 'cover' | 'logo'): Promise<void> {
     const res = await fetch(`/api/profile/me/image/${kind}`, { method: 'DELETE', credentials: 'same-origin', headers: getHeaders(false) });
     await safeJson(res, 'Image could not be removed');
   },
@@ -711,19 +799,12 @@ export const api = {
   },
 
   // Jobs
-  async getJobs(params?: { q?: string; city?: string; type?: string; skill?: string; minSalary?: number }): Promise<Job[]> {
-    const query = new URLSearchParams();
-    if (params?.q) query.set('q', params.q);
-    if (params?.city) query.set('city', params.city);
-    if (params?.type) query.set('type', params.type);
-    if (params?.skill) query.set('skill', params.skill);
-    if (params?.minSalary !== undefined) query.set('minSalary', params.minSalary.toString());
+  async getJobPage(params?: PublicJobSearchParams): Promise<PublicJobPage> {
+    return fetchPublicJobPage(params);
+  },
 
-    const res = await fetch(`/api/jobs?${query.toString()}`, {
-      headers: getHeaders(false)
-    });
-    const data = await safeJson(res, 'Fetch jobs failed');
-    return data.data || [];
+  async getJobs(params?: Omit<PublicJobSearchParams, 'page' | 'pageSize'>): Promise<Job[]> {
+    return (await fetchPublicJobPage(params)).data;
   },
 
   async getJobById(id: string): Promise<Job> {
@@ -1098,6 +1179,91 @@ export const api = {
     return data.data || [];
   },
 
+  async getEmployerRecruitmentEvents(): Promise<RecruitmentEvent[]> {
+    const res = await fetch('/api/recruitment-events/me', { headers: getHeaders(false), cache: 'no-store' });
+    const data = await safeJson(res, 'Recruitment events could not be loaded');
+    return requireArray<RecruitmentEvent>(data.data, 'Recruitment events');
+  },
+
+  async getEmployerRecruitmentEventAnalytics(): Promise<RecruitmentEventAnalytics> {
+    const res = await fetch('/api/recruitment-events/me/analytics', { headers: getHeaders(false), cache: 'no-store' });
+    const data = await safeJson(res, 'Recruitment event analytics could not be loaded');
+    const analytics: unknown = data.data;
+    if (!analytics || typeof analytics !== 'object' || Array.isArray(analytics)) {
+      throw new Error('Recruitment event analytics returned an invalid response.');
+    }
+    const metrics = analytics as Record<string, unknown>;
+    const keys: Array<keyof RecruitmentEventAnalytics> = [
+      'scheduledEvents',
+      'upcomingInterviews',
+      'upcomingExaminations',
+      'totalInvitations',
+      'acceptedInvitations',
+      'declinedInvitations',
+      'pendingInterviewResponses',
+    ];
+    if (keys.some((key) => typeof metrics[key] !== 'number' || !Number.isSafeInteger(metrics[key]) || (metrics[key] as number) < 0)) {
+      throw new Error('Recruitment event analytics returned invalid metric values.');
+    }
+    return {
+      scheduledEvents: Number(metrics.scheduledEvents),
+      upcomingInterviews: Number(metrics.upcomingInterviews),
+      upcomingExaminations: Number(metrics.upcomingExaminations),
+      totalInvitations: Number(metrics.totalInvitations),
+      acceptedInvitations: Number(metrics.acceptedInvitations),
+      declinedInvitations: Number(metrics.declinedInvitations),
+      pendingInterviewResponses: Number(metrics.pendingInterviewResponses),
+    };
+  },
+
+  async createEmployerRecruitmentEvent(payload: {
+    requestId: string;
+    eventType: RecruitmentEvent['eventType'];
+    title: string;
+    startsAt: string;
+    endsAt?: string;
+    timeZone: string;
+    location?: string;
+    instructions?: string;
+    applicationIds: string[];
+  }): Promise<{ eventId: string; recipientCount: number; duplicate: boolean }> {
+    const res = await fetch('/api/recruitment-events/me', {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await safeJson(res, 'Recruitment event could not be scheduled');
+    return data.data;
+  },
+
+  async updateEmployerRecruitmentEvent(eventId: string, payload: {
+    requestId: string;
+    title: string;
+    startsAt: string;
+    endsAt?: string;
+    timeZone: string;
+    location?: string;
+    instructions?: string;
+  }): Promise<{ eventId: string; recipientCount: number; duplicate: boolean }> {
+    const res = await fetch(`/api/recruitment-events/me/${encodeURIComponent(eventId)}`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await safeJson(res, 'Recruitment event could not be updated');
+    return data.data;
+  },
+
+  async cancelEmployerRecruitmentEvent(eventId: string): Promise<{ eventId: string; recipientCount: number; duplicate: boolean }> {
+    const res = await fetch(`/api/recruitment-events/me/${encodeURIComponent(eventId)}/cancel`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({}),
+    });
+    const data = await safeJson(res, 'Recruitment event could not be cancelled');
+    return data.data;
+  },
+
   async searchEmployerCandidates(filters: CandidateDiscoveryFilters = {}): Promise<CandidateDiscoveryPage> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {
@@ -1166,10 +1332,9 @@ export const api = {
   },
 
   async sendEmployerMessage(applicationId: string, payload: {
-    kind: Exclude<ApplicationMessageKind, 'APPLICATION_UPDATE'>;
+    kind: Exclude<ApplicationMessageKind, 'APPLICATION_UPDATE' | 'INTERVIEW_INVITATION'>;
     subject?: string;
     body: string;
-    dueAt?: string;
   }): Promise<void> {
     const res = await fetch(`/api/messages/employer/threads/${encodeURIComponent(applicationId)}`, {
       method: 'POST',
@@ -1182,10 +1347,9 @@ export const api = {
   async sendEmployerBulkMessage(payload: {
     requestId: string;
     applicationIds: string[];
-    kind: Exclude<ApplicationMessageKind, 'APPLICATION_UPDATE' | 'SHORTLISTED'>;
+    kind: Exclude<ApplicationMessageKind, 'APPLICATION_UPDATE' | 'INTERVIEW_INVITATION'>;
     subject?: string;
     body: string;
-    dueAt?: string;
   }): Promise<{ duplicate: boolean; recipientCount: number }> {
     const res = await fetch('/api/messages/employer/bulk', {
       method: 'POST',

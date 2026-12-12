@@ -10,6 +10,15 @@ SKILLBRIDGE ET has three role-specific workspaces with one shared visual and int
 
 Role-specific navigation and capabilities must remain distinct. Shared presentation components must never become a substitute for backend authorization.
 
+## Employer workspace architecture
+
+- `/dashboard/employer` is protected by the shared route guard and requires the `EMPLOYER` role. The dashboard keeps its selected view in the URL so workspace links remain shareable and browser navigation works.
+- `EmployerDashboard` composes the existing employer profile, job, application, discovery, interview, messaging, analytics, and report features. It uses the shared API client; employer APIs enforce role, verification, ownership, and organization scoping in backend routes and repositories.
+- The Executive Dashboard derives job and application stage counts, candidate totals, and job-performance rankings from the employer's loaded records. Upcoming interview/examination counts come from persisted recruitment events and show as unavailable when event analytics cannot be loaded.
+- Interviews & Assessments now uses persisted organization-scoped recruitment events: scheduling selected applications advances eligible application stages and writes private in-app notices and immutable per-applicant PDF invitations in the same transaction. Rescheduling creates a new document version; cancellation notifies participants and revokes current invitation records. The employer calendar and event analytics read these same persisted event/message/document records.
+- Organization identity and trust use the existing `employer_profiles` and `employer_verification_records` data. Private business documents are handled by the verification-documents module. Event invitations have their own immutable document/archive records and public QR verification; this is not yet a general employment-document archive or letter-generation service. Report PDFs continue to use their separate issued-report registry.
+- The employer navigation groups these existing features into Overview, Organisation, Recruitment, Documents & Communication, Analytics & Reporting, and Account & Support. The general Document Centre remains visibly unavailable; only event-linked interview/examination invitations are currently issued and archived.
+
 ## Shared components
 
 The reusable primitives live in `src/components/shared/DashboardPrimitives.tsx`.
@@ -21,8 +30,9 @@ The Job Seeker, Employer, and Admin overview metrics now use the shared metric c
 
 ## Responsive navigation
 
-- Job Seeker and Employer workspaces provide horizontally scrollable, keyboard-accessible mobile navigation.
-- Their desktop sidebars remain in place on large viewports.
+- The Job Seeker workspace uses horizontally scrollable, keyboard-accessible mobile navigation.
+- The Employer workspace uses collapsible, grouped desktop navigation and a collapsible mobile navigation panel; its desktop sidebar can also be compacted.
+- The desktop sidebars remain in place on large viewports.
 - Admin retains its dedicated responsive governance navigation and mobile dialog behavior.
 
 Keep mobile navigation labels visible, provide focus indicators, expose the current section with `aria-current="page"`, and do not hide backend-unavailable sections behind misleading active controls.

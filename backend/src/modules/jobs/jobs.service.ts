@@ -17,23 +17,28 @@ import type {
   JobApplicationInput,
   JobCreationInput,
   JobMatchWeights,
+  JobSearchPage,
   JobSearchFilters,
   JobStatus,
   JobView,
 } from './jobs.types';
 
-export async function listJobs(filters: JobSearchFilters): Promise<JobView[]> {
-  const rows = await jobsRepository.list(filters);
-  const jobs = await Promise.all(rows.map(async (row) => {
-    const requirements = await jobsRepository.getSkillRequirements(String(row.id));
-    return mapJob(row, requirements);
-  }));
-
-  if (!filters.skill || filters.skill === 'All') return jobs;
-  const targetSkill = filters.skill.toLowerCase();
-  return jobs.filter((job) => job.skillRequirements.some((requirement) =>
-    String(requirement.skillName).toLowerCase() === targetSkill
-  ));
+export async function listJobs(filters: JobSearchFilters): Promise<JobSearchPage> {
+  const { rows, count } = await jobsRepository.list(filters);
+  const requirementsByJobId = await jobsRepository.getSkillRequirementsByJobIds(rows.map((row) => String(row.id)));
+  const data = rows.map((row) => mapJob(
+      row,
+      requirementsByJobId.get(String(row.id)) ?? [],
+    ));
+  const page = filters.page ?? 1;
+  const pageSize = filters.pageSize ?? 10;
+  return {
+    data,
+    count,
+    page,
+    pageSize,
+    totalPages: Math.ceil(count / pageSize),
+  };
 }
 
 export async function getJob(jobId: string, actor?: JobActor): Promise<JobView> {

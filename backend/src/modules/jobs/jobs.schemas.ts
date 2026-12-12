@@ -4,8 +4,11 @@ export const jobSearchSchema = z.object({
   q: z.string().trim().max(120).optional(),
   city: z.string().trim().max(120).optional(),
   type: z.string().trim().max(40).optional(),
+  jobType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'REMOTE', 'HYBRID']).optional(),
   skill: z.string().trim().max(120).optional(),
   minSalary: z.coerce.number().int().min(0).optional(),
+  page: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  pageSize: z.coerce.number().int().min(1).max(50).optional(),
 });
 
 export const jobCreationSchema = z.object({
@@ -27,7 +30,7 @@ export const jobCreationSchema = z.object({
     isMandatory: z.boolean().default(true),
     weight: z.number().int().min(1).max(5).default(3),
     requiredLevel: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT']).default('INTERMEDIATE'),
-  })).min(1, 'At least one skill requirement is required'),
+  })).default([]),
 }).superRefine((input, context) => {
   if (input.salaryMinETB !== undefined && input.salaryMaxETB !== undefined && input.salaryMinETB > input.salaryMaxETB) {
     context.addIssue({ code: 'custom', path: ['salaryMaxETB'], message: 'Maximum salary must be greater than or equal to minimum salary.' });

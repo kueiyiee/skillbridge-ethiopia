@@ -1,23 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Activity,
   ArrowRight,
-  BarChart3,
   Briefcase,
   Building2,
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
-  HelpCircle,
   Clock,
   FileText,
-  Lock,
-  Mail,
+  Menu,
   Plus,
   RefreshCw,
   Search,
-  Settings,
   ShieldCheck,
   Users,
   X,
@@ -25,8 +20,10 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/src/app/providers/AuthContext';
 import { api } from '@/src/services/api-client';
-import type { EmployerVerificationDocument } from '@/src/services/api-client';
+import type { EmployerVerificationDocument, RecruitmentEventAnalytics } from '@/src/services/api-client';
 import { EmployerMessagesPanel } from '../components/EmployerMessagesPanel';
+import { EmployerLogoManager } from '../components/EmployerLogoManager';
+import { EmployerRecruitmentEvents } from '../components/EmployerRecruitmentEvents';
 import { UnifiedCommunicationCenter } from '@/src/components/shared/UnifiedCommunicationCenter';
 import { DashboardMessagingWorkspace } from '@/src/components/shared/DashboardMessagingWorkspace';
 import { CandidateComparisonDialog } from '../components/CandidateComparisonDialog';
@@ -34,6 +31,14 @@ import { CandidateDiscoveryPage } from '../components/CandidateDiscoveryPage';
 import { EmployerReportsPage } from '../components/EmployerReportsPage';
 import { DashboardMetricCard, DashboardPageHeader } from '@/src/components/shared/DashboardPrimitives';
 import { DashboardNotificationCenter } from '@/src/components/shared/DashboardNotificationCenter';
+import { EmployerWorkspaceNavigation } from '../components/EmployerWorkspaceNavigation';
+import {
+  findEmployerNavigationItem,
+  resolveEmployerDashboardSection,
+  type EmployerDashboardSection,
+  type EmployerNavigationAction,
+} from '../models/employer-navigation';
+import { buildEmployerDashboardSummary } from '../models/employer-dashboard-summary';
 import type { Application, ApplicationStatus, EmployerProfile, Job, Skill, SkillLevel } from '@/shared/types';
 
 interface EmployerDashboardProps {
@@ -70,7 +75,6 @@ interface EmployerAnalytics {
   definitions: Record<string, string>;
 }
 
-type Section = 'overview' | 'organization' | 'jobs' | 'applications' | 'analytics' | 'discovery' | 'interviews' | 'reports' | 'messages';
 type AnalyticsRange = '7' | '30' | '90' | 'all';
 
 interface ActivityPoint {
@@ -79,18 +83,6 @@ interface ActivityPoint {
   fullLabel: string;
   count: number;
 }
-
-const sections: Array<{ id: Section; label: string; group: string; icon: typeof Building2; available: boolean }> = [
-  { id: 'overview', label: 'Overview', group: 'Workspace', icon: Activity, available: true },
-  { id: 'organization', label: 'Organization Profile', group: 'Workspace', icon: Building2, available: true },
-  { id: 'jobs', label: 'Job Management', group: 'Workspace', icon: Briefcase, available: true },
-  { id: 'applications', label: 'Applications', group: 'Workspace', icon: Users, available: true },
-  { id: 'discovery', label: 'Candidate Discovery', group: 'Workspace', icon: Search, available: true },
-  { id: 'interviews', label: 'Interviews & Shortlisting', group: 'Workspace', icon: Clock, available: true },
-  { id: 'analytics', label: 'Recruitment Analytics', group: 'Insights', icon: BarChart3, available: true },
-  { id: 'reports', label: 'Reports & Exports', group: 'Insights', icon: FileText, available: true },
-  { id: 'messages', label: 'Messages & Notifications', group: 'Communication', icon: Mail, available: true },
-];
 
 const applicationStatuses: ApplicationStatus[] = [
   'APPLIED',
@@ -169,7 +161,7 @@ function emptyJobDraft(): {
     salaryMinETB: '',
     salaryMaxETB: '',
     deadline: '',
-    skillRequirements: [{ skillId: '', requiredLevel: 'INTERMEDIATE' }],
+    skillRequirements: [],
   };
 }
 
@@ -334,16 +326,28 @@ function EmptyState({ title, detail, action }: { title: string; detail: string; 
   );
 }
 
+function verificationDocumentContentType(file: File): 'application/pdf' | 'image/jpeg' | 'image/png' | null {
+  const supportedTypes = ['application/pdf', 'image/jpeg', 'image/png'];
+  if (supportedTypes.includes(file.type)) return file.type as 'application/pdf' | 'image/jpeg' | 'image/png';
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (extension === 'pdf') return 'application/pdf';
+  if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg';
+  if (extension === 'png') return 'image/png';
+  return null;
+}
+
 export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate }) => {
   const { user, employerProfile: authEmployer, refreshEmployer } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedSection = searchParams.get('section') as Section | null;
-  const activeSection = sections.some((item) => item.id === requestedSection) ? requestedSection! : 'overview';
-  const currentItem = sections.find((item) => item.id === activeSection)!;
+  const activeSection = resolveEmployerDashboardSection(searchParams.get('section'));
+  const currentItem = findEmployerNavigationItem(activeSection)!;
+  const focusId = searchParams.get('focus');
   const [workspace, setWorkspace] = useState<EmployerWorkspace | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [analytics, setAnalytics] = useState<EmployerAnalytics | null>(null);
+  const [eventAnalytics, setEventAnalytics] = useState<RecruitmentEventAnalytics | null>(null);
+  const [eventsError, setEventsError] = useState<string | null>(null);
   const [unreadMessageCount, setUnreadMessageCount] = useState<number | null>(null);
   const [verificationDocuments, setVerificationDocuments] = useState<EmployerVerificationDocument[]>([]);
   const [verificationDocumentsError, setVerificationDocumentsError] = useState<string | null>(null);
@@ -354,6 +358,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30');
   const [skillsError, setSkillsError] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('skillbridge_employer_sidebar_collapsed') === 'true');
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [jobQuery, setJobQuery] = useState('');
   const [jobStatusFilter, setJobStatusFilter] = useState('');
   const [applicationQuery, setApplicationQuery] = useState('');
@@ -367,7 +372,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     status: ApplicationStatus;
     note: string;
   } | null>(null);
-  const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<{ kind: 'success' | 'error' | 'warning'; text: string } | null>(null);
   const [showJobForm, setShowJobForm] = useState(false);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [jobSaving, setJobSaving] = useState(false);
@@ -377,6 +382,8 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [documentSaving, setDocumentSaving] = useState(false);
   const [documentCategory, setDocumentCategory] = useState<EmployerVerificationDocument['category']>('BUSINESS_REGISTRATION');
   const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [documentDragActive, setDocumentDragActive] = useState(false);
+  const documentInputRef = useRef<HTMLInputElement>(null);
   const [tinNumber, setTinNumber] = useState('');
   const [businessLicenseNo, setBusinessLicenseNo] = useState('');
   const [jobDraft, setJobDraft] = useState(emptyJobDraft);
@@ -411,10 +418,11 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       setVerificationDocumentsError(documentsResult.reason instanceof Error ? documentsResult.reason.message : 'Verification documents could not be loaded.');
     }
     if (workspaceResult.status === 'fulfilled' && workspaceResult.value.isApproved) {
-      const [applicationResult, analyticsResult, messagesResult] = await Promise.allSettled([
+      const [applicationResult, analyticsResult, messagesResult, eventsResult] = await Promise.allSettled([
         api.getEmployerApplications(),
         api.getEmployerAnalytics(),
         api.getEmployerMessageThreads(),
+        api.getEmployerRecruitmentEventAnalytics(),
       ]);
       if (requestId !== dashboardLoadRequestId.current) return;
       if (applicationResult.status === 'fulfilled') setApplications(applicationResult.value);
@@ -423,10 +431,19 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       else setAnalyticsError(analyticsResult.reason instanceof Error ? analyticsResult.reason.message : 'Recruitment analytics could not be loaded.');
       if (messagesResult.status === 'fulfilled') setUnreadMessageCount(messagesResult.value.unreadCount);
       else setUnreadMessageCount(null);
+      if (eventsResult.status === 'fulfilled') {
+        setEventAnalytics(eventsResult.value);
+        setEventsError(null);
+      } else {
+        setEventAnalytics(null);
+        setEventsError(eventsResult.reason instanceof Error ? eventsResult.reason.message : 'Recruitment events could not be loaded.');
+      }
     } else {
       setApplications([]);
       setAnalytics(null);
       setUnreadMessageCount(null);
+      setEventAnalytics(null);
+      setEventsError(null);
     }
     setLoading(false);
   }, []);
@@ -438,6 +455,13 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   useEffect(() => {
     localStorage.setItem('skillbridge_employer_sidebar_collapsed', String(sidebarCollapsed));
   }, [sidebarCollapsed]);
+  useEffect(() => {
+    if (!focusId) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(focusId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeSection, focusId, verificationDocuments, workspace]);
 
   const jobs = workspace?.jobs ?? [];
   const filteredJobs = useMemo(() => jobs.filter((job) => {
@@ -451,9 +475,20 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     return matchesQuery && (!applicationStatusFilter || application.status === applicationStatusFilter);
   }), [applications, applicationQuery, applicationStatusFilter]);
 
-  const selectSection = (section: Section) => {
-    setSearchParams(section === 'overview' ? {} : { section });
+  const selectSection = (section: EmployerDashboardSection, focusId?: string) => {
+    const params: Record<string, string> = {};
+    if (section !== 'overview' || focusId) params.section = section;
+    if (focusId) params.focus = focusId;
+    setSearchParams(params);
     setMessage(null);
+    setMobileNavigationOpen(false);
+  };
+
+  const navigateFromWorkspace = (action: EmployerNavigationAction) => {
+    setMobileNavigationOpen(false);
+    if (action === 'organization-settings') onNavigate('account-profile', { edit: 'true' });
+    else if (action === 'account-security') onNavigate('account-security');
+    else onNavigate('contact');
   };
 
   const messageSelectedApplications = (applicationIds: string[]) => {
@@ -464,6 +499,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       ...params,
     });
     setMessage(null);
+    setMobileNavigationOpen(false);
   };
 
   const refreshAfterChange = async () => {
@@ -533,6 +569,22 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     }
   };
 
+  const selectVerificationDocument = (file?: File) => {
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setDocumentFile(null);
+      setMessage({ kind: 'error', text: 'This file is larger than 4 MB. Choose a smaller verification document.' });
+      return;
+    }
+    if (!verificationDocumentContentType(file)) {
+      setDocumentFile(null);
+      setMessage({ kind: 'error', text: 'This file type is not supported. Choose a PDF, JPG, or PNG document.' });
+      return;
+    }
+    setDocumentFile(file);
+    setMessage(null);
+  };
+
   const submitVerificationDocument = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -544,23 +596,26 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       setMessage({ kind: 'error', text: 'Verification documents must be 4 MB or smaller.' });
       return;
     }
-    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(documentFile.type)) {
+    const contentType = verificationDocumentContentType(documentFile);
+    if (!contentType) {
       setMessage({ kind: 'error', text: 'Choose a PDF, JPG, or PNG document.' });
       return;
     }
     setDocumentSaving(true);
     setMessage(null);
     try {
-      await api.uploadEmployerVerificationDocument({
+      const result = await api.uploadEmployerVerificationDocument({
         category: documentCategory,
         originalFilename: documentFile.name,
-        contentType: documentFile.type,
+        contentType,
         data: await fileAsBase64(documentFile),
       });
       setDocumentFile(null);
       form.reset();
       setDocumentCategory('BUSINESS_REGISTRATION');
-      setMessage({ kind: 'success', text: 'Your private verification document was uploaded for administrator review.' });
+      setMessage(result.malwareScan?.scanned === false
+        ? { kind: 'warning', text: 'Your document was uploaded privately for review, but this development server could not scan it for malware. It was recorded as not scanned.' }
+        : { kind: 'success', text: 'Your private verification document was uploaded and submitted for administrator review.' });
       await refreshAfterChange();
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'The verification document could not be uploaded.' });
@@ -594,7 +649,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       deadline: job.deadline ? job.deadline.slice(0, 10) : '',
       skillRequirements: job.skillRequirements.length
         ? job.skillRequirements.map((requirement) => ({ skillId: requirement.skillId, requiredLevel: requirement.requiredLevel }))
-        : [{ skillId: '', requiredLevel: 'INTERMEDIATE' }],
+        : [],
     });
     setShowJobForm(true);
   };
@@ -697,7 +752,6 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   };
 
   const metric = analytics?.summary;
-  const groups = [...new Set(sections.map((section) => section.group))];
   const analyticsApplications = useMemo(() => {
     if (analyticsRange === 'all') return applications.filter((application) => {
       const appliedAt = new Date(application.appliedAt);
@@ -720,10 +774,24 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     counts[status] = analyticsApplications.filter((application) => application.status === status).length;
     return counts;
   }, {} as Record<ApplicationStatus, number>), [analyticsApplications]);
-  const activeJobCount = jobs.filter((job) => (job.effectiveStatus || job.status) === 'ACTIVE').length;
+  const overviewSummary = useMemo(() => buildEmployerDashboardSummary(jobs, applications), [applications, jobs]);
+  const activeJobCount = overviewSummary.activeJobs;
   const underReviewCount = statusCounts.APPLIED + statusCounts.SCREENING + statusCounts.TECHNICAL_ASSESSMENT;
   const interviewCount = statusCounts.INTERVIEW_SCHEDULED;
   const offerCount = statusCounts.OFFERED;
+  const overviewStatusCounts = overviewSummary.statusCounts;
+  const applicationsUnavailable = loading || !workspace?.isApproved || Boolean(applicationsError);
+  const eventMetricsUnavailable = loading || !workspace?.isApproved || Boolean(eventsError);
+  const upcomingInterviewEvents = eventAnalytics?.upcomingInterviews ?? 0;
+  const upcomingExaminationEvents = eventAnalytics?.upcomingExaminations ?? 0;
+  const topAppliedJobs = overviewSummary.topAppliedJobs;
+  const pendingInterviewInvitations = useMemo(() => applications.flatMap((application) => {
+    if (!application.nextInterviewAt) return [];
+    const responseDeadline = new Date(application.nextInterviewAt);
+    return Number.isNaN(responseDeadline.getTime()) || responseDeadline.getTime() < Date.now()
+      ? []
+      : [{ application, responseDeadline }];
+  }).sort((left, right) => left.responseDeadline.getTime() - right.responseDeadline.getTime()).slice(0, 5), [applications]);
 
   const renderJobs = () => (
     <section className="space-y-4" aria-labelledby="employer-jobs-title">
@@ -775,7 +843,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
           <button type="button" onClick={() => messageSelectedApplications(selectedApplicationIds)} className="min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900">Message selected</button>
           <button type="button" onClick={() => { setSelectedApplicationIds([]); setShowCandidateComparison(false); }} className="min-h-9 rounded-lg border border-cyan-300 px-3 text-xs font-semibold text-cyan-950 dark:border-cyan-800 dark:text-cyan-100">Clear</button>
         </div>
-      </div>
+      </div>}
       {showCandidateComparison && <CandidateComparisonDialog
         applications={applications.filter((application) => selectedApplicationIds.includes(application.id))}
         onClose={() => setShowCandidateComparison(false)}
@@ -819,40 +887,33 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   );
 
   const renderInterviews = () => {
-    const interviewApplications = applications.filter((application) =>
-      application.status === 'INTERVIEW_SCHEDULED' || Boolean(application.nextInterviewAt),
-    );
     return !workspace?.isApproved
       ? <section className="space-y-4" aria-labelledby="employer-interviews-title">
-        <h2 id="employer-interviews-title" className="text-xl font-bold text-slate-950 dark:text-white">Interviews &amp; Shortlisting</h2>
+        <h2 id="employer-interviews-title" className="text-xl font-bold text-slate-950 dark:text-white">{currentItem.label}</h2>
         <EmptyState title="Recruiting is not enabled yet" detail="Interview and shortlist details are available after your business verification is approved." action={<button type="button" onClick={() => selectSection('organization')} className={primaryButton}>Review business verification</button>} />
       </section>
-      : <section className="space-y-4" aria-labelledby="employer-interviews-title">
-        <header><h2 id="employer-interviews-title" className="text-xl font-bold text-slate-950 dark:text-white">Interviews &amp; Shortlisting</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Application stages and pending interview invitations for your jobs.</p></header>
-        {applicationsError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{applicationsError}<button type="button" onClick={() => void loadData()} className="ml-3 font-bold underline">Retry</button></div>}
-        {loading && <p role="status" className="py-8 text-center text-sm text-slate-500">Loading interview records…</p>}
-        {!loading && !applicationsError && interviewApplications.length === 0 && <EmptyState title="No interviews scheduled" detail="Candidates moved to the interview stage and pending interview invitations will appear here." action={<button type="button" onClick={() => selectSection('applications')} className={primaryButton}>Review applications</button>} />}
-        {!applicationsError && <div className="space-y-3">{interviewApplications.map((application) => <article key={application.id} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0"><h3 className="font-semibold text-slate-950 dark:text-white">{application.candidateName}</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{application.jobTitle} · {statusLabels[application.status]}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{application.nextInterviewAt ? `Pending invitation: ${dateLabel(application.nextInterviewAt)}` : 'No pending invitation date recorded'}</p></div>
-          <div className="flex shrink-0 gap-2"><button type="button" onClick={() => messageSelectedApplications([application.id])} className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Message candidate</button><button type="button" onClick={() => selectSection('applications')} className="min-h-10 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900">Open application</button></div>
-        </article>)}</div>}
-      </section>;
+      : <EmployerRecruitmentEvents applications={applications} isVerified={workspace.isApproved} onApplicationsUpdated={loadData} />;
   };
 
   const renderProfile = () => {
     const verificationStatus = workspace?.verificationStatus || workspace?.verification?.status || 'NOT_SUBMITTED';
     const hasSubmitted = Boolean(workspace?.verification);
     return <section className="space-y-5" aria-labelledby="employer-organization-title">
-      <div><p className="text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Workspace</p><h2 id="employer-organization-title" className="mt-1 text-xl font-bold text-slate-950 dark:text-white">Organization Profile</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Review your organization information and verification status.</p></div>
+      <div><p className="text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Organisation centre</p><h2 id="employer-organization-title" className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{currentItem.label}</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{activeSection === 'branding' ? 'Manage the logo and organization identity used in your workspace.' : activeSection === 'verification' || activeSection === 'document-verification' ? 'Review your organization verification status and supporting business records.' : 'Review your organization profile, branding, and verification status.'}</p></div>
       <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 sm:p-6">
           <div className="flex items-start gap-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-200"><Building2 className="h-6 w-6" /></div><div><h3 className="text-lg font-bold text-slate-950 dark:text-white">{workspace?.companyName || authEmployer?.companyName || 'Organization profile'}</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{workspace?.industry || 'Industry not provided'}</p></div></div>
+          <EmployerLogoManager
+            organizationName={workspace?.companyName || authEmployer?.companyName || 'Organization'}
+            logoUrl={workspace?.logoUrl}
+            onLogoChange={(logoUrl) => setWorkspace((current) => current ? { ...current, logoUrl: logoUrl || undefined } : current)}
+          />
           <dl className="mt-6 grid gap-4 border-t border-slate-100 pt-5 text-sm dark:border-slate-800 sm:grid-cols-2">{[['City', workspace?.city], ['Website', workspace?.website], ['Organization size', workspace?.employeeRange], ['Description', workspace?.companyOverview]].map(([label, value]) => <div key={String(label)} className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</dt><dd className="mt-1 break-words text-slate-800 dark:text-slate-200">{value || 'Not provided'}</dd></div>)}</dl>
           <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600 dark:bg-slate-950/60 dark:text-slate-400">Edit organization name, industry, size, location, website, and overview from your account profile. Changing the organization name or industry revokes existing verification until resubmission. Internal review is not official government verification.</p>
           <button type="button" onClick={() => onNavigate('account-profile', { edit: 'true' })} className={`${primaryButton} mt-4`}>Edit organization details<ArrowRight className="h-4 w-4" /></button>
         </article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 sm:p-6">
-          <div className="flex items-center justify-between gap-3"><h3 className="font-bold text-slate-950 dark:text-white">Business verification</h3><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${workspace?.isApproved ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : verificationStatus === 'REJECTED' ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'}`}>{workspace?.isApproved ? 'Verified' : readableStatus(verificationStatus)}</span></div>
+          <div className="flex items-center justify-between gap-3"><h3 id="employer-verification-title" className="font-bold text-slate-950 dark:text-white">Business verification</h3><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${workspace?.isApproved ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : verificationStatus === 'REJECTED' ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'}`}>{workspace?.isApproved ? 'Verified' : readableStatus(verificationStatus)}</span></div>
           {workspace?.verification?.reviewNotes && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Reviewer feedback: {workspace.verification.reviewNotes}</p>}
           {workspace?.isApproved ? <p className="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-400">Your organization is approved. Please keep its business information current.</p> : verificationStatus === 'PENDING' ? <p className="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-400">Your verification request is awaiting administrator review. A second request cannot be submitted while this review is pending.</p> : <>
             <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-400">{hasSubmitted ? 'Update your business details and resubmit for review.' : 'Submit your business identifiers for internal review. Supporting documents can be uploaded privately after submission.'}</p>
@@ -861,7 +922,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
           {hasSubmitted && !['APPROVED', 'REJECTED'].includes(verificationStatus) && <div className="mt-5 space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
             <div>
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Supporting documents</h4>
-              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Private uploads are limited to PDF, JPG, or PNG files up to 4 MB. Verify your account email before uploading.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Upload business registration, TIN certificates, and other supporting records privately for review. PDF, JPG, and PNG files up to 4 MB are accepted. Verify your account email first.</p>
             </div>
             {verificationDocumentsError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{verificationDocumentsError}</p>}
             {verificationDocuments.length > 0 ? <ul className="space-y-2">
@@ -874,18 +935,57 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
                 {document.reviewNotes && <p className="mt-2 text-amber-800 dark:text-amber-200">Reviewer feedback: {document.reviewNotes}</p>}
               </li>)}
             </ul> : !verificationDocumentsError && <p className="text-xs text-slate-500 dark:text-slate-400">No supporting documents uploaded.</p>}
-            <form onSubmit={(event) => void submitVerificationDocument(event)} className="grid gap-3 sm:grid-cols-[1fr_1.2fr_auto] sm:items-end">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Document type
-                <select value={documentCategory} onChange={(event) => setDocumentCategory(event.target.value as EmployerVerificationDocument['category'])} className={`${controlClass} mt-1`}>
-                  <option value="BUSINESS_REGISTRATION">Business registration</option>
-                  <option value="TIN_CERTIFICATE">TIN certificate</option>
-                  <option value="SUPPORTING">Other supporting document</option>
-                </select>
-              </label>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Document file
-                <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setDocumentFile(event.target.files?.[0] ?? null)} className={`${controlClass} mt-1 py-2`} />
-              </label>
-              <button type="submit" disabled={documentSaving || !documentFile} className={primaryButton}>{documentSaving ? 'Uploading…' : 'Upload privately'}</button>
+            <form onSubmit={(event) => void submitVerificationDocument(event)} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-[0.8fr_1.2fr]">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Document type
+                  <select value={documentCategory} onChange={(event) => setDocumentCategory(event.target.value as EmployerVerificationDocument['category'])} className={`${controlClass} mt-1`}>
+                    <option value="BUSINESS_REGISTRATION">Business registration</option>
+                    <option value="TIN_CERTIFICATE">TIN certificate</option>
+                    <option value="SUPPORTING">Other supporting document</option>
+                  </select>
+                </label>
+                <div>
+                  <p className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-300">Document file</p>
+                  <label
+                    htmlFor="employer-verification-document"
+                    onDragEnter={(event) => { event.preventDefault(); setDocumentDragActive(true); }}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDragLeave={(event) => {
+                      const nextTarget = event.relatedTarget;
+                      if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setDocumentDragActive(false);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setDocumentDragActive(false);
+                      const file = event.dataTransfer.files[0];
+                      selectVerificationDocument(file);
+                    }}
+                    className={`flex min-h-[76px] cursor-pointer items-center justify-center rounded-xl border border-dashed px-4 py-3 text-center transition focus-within:ring-2 focus-within:ring-cyan-500 ${documentDragActive ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/30' : 'border-slate-300 bg-slate-50 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-950/40'}`}
+                  >
+                    <input
+                      id="employer-verification-document"
+                      ref={documentInputRef}
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                      aria-describedby="employer-verification-document-help"
+                      onChange={(event) => selectVerificationDocument(event.target.files?.[0])}
+                      className="sr-only"
+                    />
+                    <span className="text-xs leading-5 text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-cyan-800 dark:text-cyan-300">{documentFile ? 'Replace selected file' : 'Choose a file or drag it here'}</span>
+                      <span id="employer-verification-document-help" className="block text-slate-500 dark:text-slate-400">PDF, JPG, or PNG · Maximum 4 MB</span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+              {documentFile && <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                <span className="min-w-0 truncate font-medium text-slate-700 dark:text-slate-200">{documentFile.name} <span className="text-slate-500">· {(documentFile.size / 1024).toFixed(0)} KB</span></span>
+                <button type="button" onClick={() => { setDocumentFile(null); if (documentInputRef.current) documentInputRef.current.value = ''; }} className="shrink-0 rounded px-2 py-1 font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Remove selected document">Remove</button>
+              </div>}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Private storage · File type is validated on upload</p>
+                <button type="submit" disabled={documentSaving || !documentFile} className={primaryButton}>{documentSaving ? 'Uploading securely…' : 'Upload for review'}</button>
+              </div>
             </form>
           </div>}
           <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Never share passwords, API keys, or account credentials in verification fields.</p>
@@ -940,12 +1040,12 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         {[
-          { label: 'Total jobs', value: jobs.length, unavailable: Boolean(loadError), note: 'All statuses', destination: 'jobs' as Section },
-          { label: 'Active jobs', value: activeJobCount, unavailable: Boolean(loadError), note: 'Currently open', destination: 'jobs' as Section },
-          { label: 'Applications', value: analyticsApplications.length, unavailable: Boolean(applicationsError), note: 'Selected period', destination: 'applications' as Section },
-          { label: 'In review', value: underReviewCount, unavailable: Boolean(applicationsError), note: 'New, screening, assessment', destination: 'applications' as Section },
-          { label: 'Interviews', value: interviewCount, unavailable: Boolean(applicationsError), note: 'Scheduled', destination: 'applications' as Section },
-          { label: 'Offers', value: offerCount, unavailable: Boolean(applicationsError), note: 'Current stage', destination: 'applications' as Section },
+          { label: 'Total jobs', value: jobs.length, unavailable: Boolean(loadError), note: 'All statuses', destination: 'jobs' as EmployerDashboardSection },
+          { label: 'Active jobs', value: activeJobCount, unavailable: Boolean(loadError), note: 'Currently open', destination: 'jobs' as EmployerDashboardSection },
+          { label: 'Applications', value: analyticsApplications.length, unavailable: Boolean(applicationsError), note: 'Selected period', destination: 'applications' as EmployerDashboardSection },
+          { label: 'In review', value: underReviewCount, unavailable: Boolean(applicationsError), note: 'New, screening, assessment', destination: 'applications' as EmployerDashboardSection },
+          { label: 'Interviews', value: interviewCount, unavailable: Boolean(applicationsError), note: 'Scheduled', destination: 'applications' as EmployerDashboardSection },
+          { label: 'Offers', value: offerCount, unavailable: Boolean(applicationsError), note: 'Current stage', destination: 'applications' as EmployerDashboardSection },
         ].map((item) => <button key={item.label} type="button" onClick={() => selectSection(item.destination)} className="rounded-xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{item.label}</span>
           <span className="mt-2 block text-2xl font-bold tabular-nums text-slate-950 dark:text-white">{item.unavailable ? '—' : item.value.toLocaleString()}</span>
@@ -1038,13 +1138,19 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
     </section>
   );
 
-  const overviewMetrics: Array<{ label: string; value: number | null; icon: LucideIcon; destination: Section }> = [
-    { label: 'Active jobs', value: loadError || loading ? null : activeJobCount, icon: Briefcase, destination: 'jobs' },
-    { label: 'Total applicants', value: applicationsError || loading ? null : new Set(applications.map((application) => application.jobSeekerId)).size, icon: Users, destination: 'applications' },
-    { label: 'To review', value: applicationsError || loading ? null : applications.filter((application) => application.status === 'APPLIED').length, icon: FileText, destination: 'applications' },
-    { label: 'Shortlisted', value: applicationsError || loading ? null : applications.filter((application) => application.status === 'SHORTLISTED').length, icon: CheckCircle2, destination: 'applications' },
-    { label: 'Interviews', value: applicationsError || loading ? null : applications.filter((application) => application.status === 'INTERVIEW_SCHEDULED').length, icon: Clock, destination: 'interviews' },
-    { label: 'Unread messages', value: unreadMessageCount, icon: Mail, destination: 'messages' },
+  const overviewMetrics: Array<{ label: string; value: number | null; detail: string; icon: LucideIcon; destination: EmployerDashboardSection }> = [
+    { label: 'Total jobs', value: loadError || loading ? null : overviewSummary.totalJobs, detail: 'All saved job statuses', icon: Briefcase, destination: 'jobs' },
+    { label: 'Published jobs', value: loadError || loading ? null : overviewSummary.publishedJobs, detail: 'Published at least once', icon: Briefcase, destination: 'jobs' },
+    { label: 'Active jobs', value: loadError || loading ? null : activeJobCount, detail: 'Currently open and in date', icon: Briefcase, destination: 'jobs' },
+    { label: 'Total applications', value: applicationsUnavailable ? null : overviewSummary.totalApplications, detail: 'Across your organization', icon: Users, destination: 'applications' },
+    { label: 'New applications', value: applicationsUnavailable ? null : overviewStatusCounts.APPLIED, detail: 'Awaiting first review', icon: FileText, destination: 'applications' },
+    { label: 'Awaiting review', value: applicationsUnavailable ? null : overviewStatusCounts.APPLIED + overviewStatusCounts.SCREENING + overviewStatusCounts.TECHNICAL_ASSESSMENT, detail: 'New, screening, or assessment', icon: Clock, destination: 'applications' },
+    { label: 'Shortlisted', value: applicationsUnavailable ? null : overviewStatusCounts.SHORTLISTED, detail: 'Current application stage', icon: CheckCircle2, destination: 'pipeline' },
+    { label: 'Interview stage', value: applicationsUnavailable ? null : overviewStatusCounts.INTERVIEW_SCHEDULED, detail: 'Applications currently in this stage', icon: Clock, destination: 'interviews' },
+    { label: 'Offers', value: applicationsUnavailable ? null : overviewStatusCounts.OFFERED, detail: 'Applications currently at offer stage', icon: FileText, destination: 'applications' },
+    { label: 'Successful hires', value: applicationsUnavailable ? null : overviewStatusCounts.HIRED, detail: 'Applications currently marked hired', icon: CheckCircle2, destination: 'applications' },
+    { label: 'Upcoming interviews', value: eventMetricsUnavailable ? null : upcomingInterviewEvents, detail: 'Scheduled event records', icon: Clock, destination: 'interviews' },
+    { label: 'Upcoming examinations', value: eventMetricsUnavailable ? null : upcomingExaminationEvents, detail: 'Scheduled event records', icon: FileText, destination: 'interviews' },
   ];
 
   const renderOverview = () => (
@@ -1059,40 +1165,105 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       {workspace && !workspace.isApproved && <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" /><div><p className="font-semibold text-amber-950 dark:text-amber-100">Organization verification: {readableStatus(workspace.verificationStatus || workspace.verification?.status || 'NOT_SUBMITTED')}</p><p className="mt-1 text-sm text-amber-900/80 dark:text-amber-200/80">Recruiting features are available after your business verification is approved.</p></div></div><button type="button" onClick={() => selectSection('organization')} className="min-h-9 shrink-0 rounded-lg border border-amber-300 px-3 text-sm font-semibold text-amber-950 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-100 dark:hover:bg-amber-950">Review status</button></div>}
       {loadError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert">{loadError}<button type="button" onClick={() => void loadData()} className="ml-3 font-bold underline">Retry</button></div>}
       {loading && !workspace && <p className="py-10 text-center text-sm text-slate-500" role="status">Loading your organization workspace…</p>}
-      {workspace && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{overviewMetrics.map(({ label, value, icon: MetricIcon, destination }) => (
+      {workspace && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{overviewMetrics.map(({ label, value, detail, icon: MetricIcon, destination }) => (
         <DashboardMetricCard
           key={label}
           label={label}
           value={value === null ? '—' : value.toLocaleString()}
-          detail={`View ${destination}`}
+          detail={detail}
           icon={MetricIcon}
           onClick={() => selectSection(destination)}
-          ariaLabel={`${label}: ${value === null ? 'unavailable' : value.toLocaleString()}`}
+          ariaLabel={`${label}: ${value === null ? 'not available' : value.toLocaleString()}. ${detail}`}
           className="transition hover:border-cyan-300 hover:shadow-md dark:hover:border-cyan-800"
         />
       ))}</div>
       {applicationsError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">Applicant metrics unavailable: {applicationsError}</p>}
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h3 className="font-bold text-slate-950 dark:text-white">Application activity</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Actual submissions across your organization.</p></div>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Period
+              <select aria-label="Executive dashboard activity period" className={`${controlClass} mt-1 min-h-9 w-auto min-w-32`} value={analyticsRange} onChange={(event) => setAnalyticsRange(event.target.value as AnalyticsRange)}>
+                <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option>
+              </select>
+            </label>
+          </div>
+          {applicationsUnavailable
+            ? <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{applicationsError || (!workspace.isApproved ? 'Application activity is available after organization verification.' : 'Loading application activity…')}</p>
+            : applications.length === 0
+              ? <EmptyState title="No application activity yet" detail="Submission trends will appear when candidates apply to your published jobs." />
+              : <ApplicationActivityChart points={activityPoints} />}
+          <button type="button" onClick={() => selectSection('analytics')} className="mt-2 text-xs font-semibold text-cyan-800 hover:underline dark:text-cyan-300">Open recruitment analytics<ArrowRight className="ml-1 inline h-3.5 w-3.5" /></button>
+        </article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-950 dark:text-white">Applications by job</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Top vacancies by received applications.</p></div><button type="button" onClick={() => selectSection('jobs')} className="text-xs font-semibold text-cyan-800 hover:underline dark:text-cyan-300">View jobs</button></div>
+          {applicationsUnavailable
+            ? <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{applicationsError || 'Job application data is not available yet.'}</p>
+            : topAppliedJobs.length === 0
+              ? <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">No job has received an application yet.</p>
+              : <div className="mt-5 space-y-4">{topAppliedJobs.map(({ job, count }) => {
+                const highestCount = topAppliedJobs[0]?.count || 1;
+                const percent = Math.round((count / highestCount) * 100);
+                return <button key={job.id} type="button" onClick={() => { setJobQuery(job.title); selectSection('jobs'); }} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600">
+                  <span className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate font-semibold text-slate-700 dark:text-slate-200">{job.title}</span><span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">{count}</span></span>
+                  <span className="block h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><span className="block h-full rounded-full bg-cyan-700 dark:bg-cyan-400" style={{ width: `${percent}%` }} /></span>
+                </button>;
+              })}</div>}
+        </article>
+      </div>
       <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
         <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="font-bold text-slate-950 dark:text-white">Recruitment pipeline</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Live application counts by stage across your organization.</p></div><button type="button" onClick={() => selectSection('applications')} className="text-xs font-bold text-cyan-800 hover:underline dark:text-cyan-300">Manage applications</button></div>
-        {applicationsError ? <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">Pipeline data is unavailable until applications load.</p> : <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">{(['APPLIED', 'SCREENING', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'OFFERED', 'HIRED', 'REJECTED'] as ApplicationStatus[]).map((status) => <div key={status} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/60"><p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{statusLabels[status]}</p><p className="mt-1 text-xl font-bold tabular-nums text-slate-950 dark:text-white">{applications.filter((application) => application.status === status).length}</p></div>)}</div>}
+        {applicationsUnavailable ? <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{applicationsError || 'Pipeline data is available after organization verification.'}</p> : <div className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">{applicationStatuses.map((status) => {
+          const count = overviewStatusCounts[status];
+          const percent = applications.length ? Math.round((count / applications.length) * 100) : 0;
+          return <div key={status}>
+            <div className="mb-1.5 flex justify-between gap-3 text-xs"><span className="text-slate-700 dark:text-slate-300">{statusLabels[status]}</span><span className="tabular-nums text-slate-500 dark:text-slate-400">{count} · {percent}%</span></div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-slate-700 dark:bg-slate-300" style={{ width: `${percent}%` }} /></div>
+          </div>;
+        })}</div>}
+      </article>
+      <div className="grid gap-3 xl:grid-cols-2">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-950 dark:text-white">Pending tasks</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Actions that need attention in this workspace.</p></div><CheckCircle2 className="h-5 w-5 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /></div>
+          <ul className="mt-4 space-y-3">
+            {!workspace.isApproved
+              ? <li className="flex items-start justify-between gap-3 rounded-xl bg-amber-50 p-3 dark:bg-amber-950/30"><span className="text-sm text-amber-950 dark:text-amber-100">{workspace.verificationStatus === 'PENDING' || workspace.verification?.status === 'PENDING' ? 'Business verification is awaiting administrator review.' : 'Complete business verification to enable recruiting actions.'}</span><button type="button" onClick={() => selectSection('verification')} className="shrink-0 text-xs font-bold text-amber-900 underline dark:text-amber-200">Review</button></li>
+              : applicationsUnavailable
+                ? <li className="text-sm text-rose-700 dark:text-rose-300">Application tasks are unavailable until records can be loaded.</li>
+                : overviewStatusCounts.APPLIED > 0
+                  ? <li className="flex items-start justify-between gap-3 rounded-xl bg-cyan-50 p-3 dark:bg-cyan-950/30"><span className="text-sm text-cyan-950 dark:text-cyan-100">{overviewStatusCounts.APPLIED} new {overviewStatusCounts.APPLIED === 1 ? 'application needs' : 'applications need'} review.</span><button type="button" onClick={() => selectSection('applications')} className="shrink-0 text-xs font-bold text-cyan-900 underline dark:text-cyan-200">Review</button></li>
+                  : <li className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-950/60 dark:text-slate-300">No new applications are awaiting first review.</li>}
+          </ul>
+          {applicationsError && <p role="alert" className="mt-3 text-xs text-rose-700 dark:text-rose-300">{applicationsError}<button type="button" onClick={() => void loadData()} className="ml-2 font-semibold underline">Retry</button></p>}
+          {eventsError && <p role="alert" className="mt-3 text-xs text-rose-700 dark:text-rose-300">Recruitment event metrics unavailable: {eventsError}<button type="button" onClick={() => void loadData()} className="ml-2 font-semibold underline">Retry</button></p>}
+        </article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-950 dark:text-white">Interview &amp; assessment schedule</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Invitation responses and scheduled events.</p></div><Clock className="h-5 w-5 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /></div>
+          {applicationsUnavailable
+            ? <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{applicationsError || 'Schedule information is available after organization verification.'}</p>
+            : pendingInterviewInvitations.length > 0
+              ? <><p className="mt-4 text-xs leading-5 text-slate-600 dark:text-slate-400">Pending interview invitation response deadlines are shown below; these are not confirmed interview appointment times.</p><ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">{pendingInterviewInvitations.map(({ application, responseDeadline }) => <li key={application.id} className="flex items-center justify-between gap-3 py-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-200">{application.candidateName}</span><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{application.jobTitle}</span></span><span className="shrink-0 text-right text-xs text-slate-500 dark:text-slate-400">Respond by<br />{dateLabel(responseDeadline.toISOString())}</span></li>)}</ul></>
+              : <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No pending interview invitation responses. Confirmed interview and examination appointment times are not recorded in the current workspace.</p>}
+          <button type="button" onClick={() => selectSection('interviews')} className="mt-3 text-xs font-semibold text-cyan-800 hover:underline dark:text-cyan-300">Open interviews &amp; assessments<ArrowRight className="ml-1 inline h-3.5 w-3.5" /></button>
+        </article>
+      </div>
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold text-slate-950 dark:text-white">Quick actions</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Jump directly into common recruitment tasks.</p></div><div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!workspace.isApproved} onClick={() => selectSection('applications')} className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Review applications</button>
+          <button type="button" disabled={!workspace.isApproved} onClick={() => selectSection('discovery')} className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Find candidates</button>
+          <button type="button" onClick={() => selectSection('messages')} className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Open messages</button>
+        </div></div>
       </article>
       <div className="grid gap-3 xl:grid-cols-2"><article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-950 dark:text-white">Recent applications</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Latest applicants to your organization’s vacancies.</p></div><button type="button" disabled={!workspace.isApproved} onClick={() => selectSection('applications')} className="text-xs font-bold text-cyan-800 hover:underline disabled:opacity-50 dark:text-cyan-300">View all</button></div>{!workspace.isApproved ? <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Application details are available after business verification is approved.</p> : applications.length === 0 ? <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Applications will appear here when candidates apply to your vacancies.</p> : <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">{applications.slice(0, 5).map((application) => <div key={application.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{application.candidateName}</p><p className="truncate text-xs text-slate-500 dark:text-slate-400">{application.jobTitle} · {dateLabel(application.appliedAt)}</p></div><span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{statusLabels[application.status]}</span></div>)}</div>}</article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-950 dark:text-white">Your vacancies</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Recently created jobs and their current status.</p></div><button type="button" onClick={() => selectSection('jobs')} className="text-xs font-bold text-cyan-800 hover:underline dark:text-cyan-300">Manage jobs</button></div>{jobs.length === 0 ? <EmptyState title="No jobs posted" detail="Create a vacancy when your organization is ready to recruit." action={workspace.isApproved ? <button type="button" onClick={openCreateJobForm} className={primaryButton}><Plus className="h-4 w-4" />Create your first job</button> : undefined} /> : <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">{jobs.slice(0, 5).map((job) => <div key={job.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{job.title}</p><p className="truncate text-xs text-slate-500 dark:text-slate-400">{job.city} · {job.applicantsCount ?? 0} applications</p></div><div className="flex shrink-0 items-center gap-2"><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{readableStatus(job.status)}</span><button type="button" onClick={() => openEditJobForm(job)} aria-label={`Edit ${job.title}`} className="min-h-8 rounded-lg border border-slate-300 px-2 text-[10px] font-semibold dark:border-slate-700">Edit</button></div></div>)}</div>}</article></div></>}
     </section>
   );
 
-  const renderUnavailable = () => {
-    const reason: Record<'discovery', string> = {
-      discovery: 'Candidate discovery requires an approved employer organization and candidates who have opted in to employer search. Private or opted-out profiles are not shown.',
-    };
-    return <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"><div className="mx-auto max-w-xl py-8 text-center"><HelpCircle className="mx-auto h-10 w-10 text-slate-400" /><h2 className="mt-4 text-xl font-bold text-slate-950 dark:text-white">{currentItem.label}</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">{reason[activeSection as keyof typeof reason]}</p><p className="mt-4 text-xs text-slate-500 dark:text-slate-400">This section is intentionally unavailable rather than showing sample records or nonfunctional actions.</p></div></section>;
-  };
-
   const renderContent = () => {
     if (activeSection === 'overview') return renderOverview();
-    if (activeSection === 'organization') return renderProfile();
+    if (activeSection === 'organization' || activeSection === 'verification' || activeSection === 'branding' || activeSection === 'document-verification') return renderProfile();
     if (activeSection === 'jobs') return renderJobs();
-    if (activeSection === 'applications') return renderApplications();
+    if (activeSection === 'applications' || activeSection === 'pipeline') return renderApplications();
     if (activeSection === 'discovery') return <CandidateDiscoveryPage
       isVerified={Boolean(workspace?.isApproved)}
       isVerificationLoading={!workspace && loading}
@@ -1110,40 +1281,88 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
         { id: 'direct', label: 'Direct messages', description: 'Private account-to-account messages and platform announcements.', content: <UnifiedCommunicationCenter /> },
         { id: 'applications', label: 'Applicant conversations', description: 'Candidate messages, interview invitations and recruitment-specific conversations.', content: <EmployerMessagesPanel
           applications={applications}
+          organizationName={workspace?.companyName || 'Your organization'}
           isVerified={Boolean(workspace?.isApproved)}
           onNavigate={onNavigate}
+          onApplicationsUpdated={refreshAfterChange}
           onReviewVerification={() => selectSection('organization')}
           requestedApplicationId={searchParams.get('applicationId')}
           requestedApplicationIds={searchParams.get('applicationIds')?.split(',').filter(Boolean)}
         /> },
       ]}
     />;
-    return renderUnavailable();
+    return renderOverview();
   };
-
-  const renderNavigation = (mobile = false, collapsed = false) => groups.map((group) => <div key={group} className="space-y-1">{(!collapsed || mobile) && <p className="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 first:pt-0 dark:text-slate-500">{group}</p>}{sections.filter((item) => item.group === group).map(({ id, label, icon: Icon, available }) => <button key={id} type="button" onClick={() => selectSection(id)} aria-current={activeSection === id ? 'page' : undefined} aria-label={collapsed && !mobile ? label : undefined} title={!available ? 'This page is not yet supported by the backend.' : collapsed && !mobile ? label : undefined} className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500 ${collapsed && !mobile ? 'justify-center px-2' : ''} ${activeSection === id ? 'bg-cyan-50 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'} ${!available ? 'opacity-70' : ''}`}><Icon className="h-4 w-4 shrink-0" /><span className={`${collapsed && !mobile ? 'sr-only' : 'min-w-0 flex-1 truncate'}`}>{label}</span>{!available && <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />}</button>)}</div>);
 
   return (
     <div className="dashboard-shell min-h-[calc(100vh-4rem)] text-slate-950 dark:text-slate-100">
       <div className="mx-auto max-w-screen-2xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-        <div className="sb-glass mb-3 flex items-center justify-between rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75 lg:hidden"><div className="min-w-0"><p className="truncate text-xs font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">SKILLBRIDGE ET · Employer workspace</p><p className="truncate text-sm font-bold text-slate-950 dark:text-white">{currentItem.label}</p></div></div>
-        <nav className="mb-4 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-950 lg:hidden" aria-label="Employer workspace navigation">
-          {sections.filter((item) => item.available).map((item) => {
-            const Icon = item.icon;
-            return (
-              <button key={item.id} type="button" onClick={() => selectSection(item.id)} aria-current={activeSection === item.id ? 'page' : undefined}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${activeSection === item.id ? 'bg-cyan-50 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
-                <Icon className="h-4 w-4" aria-hidden="true" />{item.label}
-              </button>
-            );
-          })}
-        </nav>
+        <div className="relative mb-3 lg:hidden">
+          <div className="sb-glass flex items-center justify-between gap-3 rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#10243c] text-white">
+                {workspace?.logoUrl
+                  ? <img src={workspace.logoUrl} alt="" className="h-full w-full bg-white object-contain p-1" />
+                  : <Building2 className="h-5 w-5" aria-hidden="true" />}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">{workspace?.companyName || authEmployer?.companyName || 'Employer workspace'}</p>
+                <p className="truncate text-sm font-bold text-slate-950 dark:text-white">{currentItem.label}</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setMobileNavigationOpen((open) => !open)} aria-expanded={mobileNavigationOpen} aria-controls="employer-mobile-navigation" aria-label={mobileNavigationOpen ? 'Close employer navigation' : 'Open employer navigation'} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:text-slate-200">
+              {mobileNavigationOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+            </button>
+          </div>
+          {mobileNavigationOpen && <div id="employer-mobile-navigation" className="sb-glass absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur dark:border-slate-700 dark:bg-slate-950/95">
+            <EmployerWorkspaceNavigation
+              activeSection={activeSection}
+              mobile
+              onSelectSection={selectSection}
+              onNavigate={navigateFromWorkspace}
+              onNavigateComplete={() => setMobileNavigationOpen(false)}
+            />
+          </div>}
+        </div>
         <div className={`grid min-h-[calc(100vh-8rem)] gap-5 ${sidebarCollapsed ? 'lg:grid-cols-[72px_minmax(0,1fr)]' : 'lg:grid-cols-[248px_minmax(0,1fr)]'}`}>
-          <aside className={`sb-glass sb-clay hidden rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75 lg:block ${sidebarCollapsed ? 'px-2' : ''}`}><div className={`mb-5 flex items-center border-b border-slate-200 pb-4 dark:border-slate-800 ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-3'}`}>{!sidebarCollapsed && <div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#10243c] text-white"><Building2 className="h-5 w-5" /></div><div className="min-w-0"><p className="truncate text-sm font-extrabold text-slate-950 dark:text-white">SKILLBRIDGE ET</p><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Employer workspace</p></div></div>}<button type="button" onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} aria-label={sidebarCollapsed ? 'Expand employer navigation' : 'Collapse employer navigation'} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-slate-300 dark:hover:bg-slate-800">{sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}</button></div>{renderNavigation(false, sidebarCollapsed)}<div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800"><button type="button" title={sidebarCollapsed ? 'Settings' : undefined} onClick={() => onNavigate('account-profile')} className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${sidebarCollapsed ? 'justify-center px-2' : ''}`}><Settings className="h-4 w-4 shrink-0" /><span className={sidebarCollapsed ? 'sr-only' : ''}>Settings</span></button></div></aside>
+          <aside className={`sb-glass sb-clay sticky top-20 hidden max-h-[calc(100dvh-6.5rem)] self-start overflow-y-auto rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75 lg:block ${sidebarCollapsed ? 'px-2' : ''}`}>
+            <div className={`mb-4 flex items-center border-b border-slate-200 pb-4 dark:border-slate-800 ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-3'}`}>
+              {!sidebarCollapsed && <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#10243c] text-white">
+                  {workspace?.logoUrl
+                    ? <img src={workspace.logoUrl} alt="" className="h-full w-full bg-white object-contain p-1" />
+                    : <Building2 className="h-5 w-5" aria-hidden="true" />}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-slate-950 dark:text-white">{workspace?.companyName || authEmployer?.companyName || 'Employer workspace'}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recruitment workspace</p>
+                </div>
+              </div>}
+              <button type="button" onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} aria-label={sidebarCollapsed ? 'Expand employer navigation' : 'Collapse employer navigation'} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-slate-300 dark:hover:bg-slate-800">{sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}</button>
+            </div>
+            <EmployerWorkspaceNavigation
+              activeSection={activeSection}
+              collapsed={sidebarCollapsed}
+              onSelectSection={selectSection}
+              onNavigate={navigateFromWorkspace}
+            />
+          </aside>
           <main className="sb-content-panel min-w-0 rounded-2xl border border-white/70 bg-white/55 p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-900/45 sm:p-6 lg:p-7">
             <div className="mb-4 flex justify-end"><DashboardNotificationCenter role="EMPLOYER" enabled={Boolean(workspace?.isApproved)} onOpen={() => selectSection('messages')} /></div>
-            <div className="mb-6 hidden items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800 lg:flex"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Employer Workspace <span className="px-1 text-slate-300">/</span> {currentItem.group}</p><h1 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{currentItem.label}</h1></div><div className="text-right"><p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{workspace?.companyName || authEmployer?.companyName || user?.fullName}</p><p className="text-xs text-slate-500 dark:text-slate-400">{workspace?.isApproved ? 'Verified organization' : 'Verification not complete'}</p></div></div>
-            {message && <div className={`mb-5 flex items-start justify-between gap-3 rounded-xl border p-3 text-sm ${message.kind === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200'}`} role={message.kind === 'error' ? 'alert' : 'status'}><span>{message.text}</span><button type="button" onClick={() => setMessage(null)} aria-label="Dismiss message"><X className="h-4 w-4" /></button></div>}
+            <div className="mb-6 hidden items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800 lg:flex">
+              <div><p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Employer workspace <span className="px-1 text-slate-300">/</span> {currentItem.groupLabel}</p><h1 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{currentItem.label}</h1></div>
+              <div className="flex items-center gap-3">
+                {workspace?.logoUrl && <img src={workspace.logoUrl} alt="" className="h-10 w-10 rounded-xl border border-slate-200 bg-white object-contain p-1 dark:border-slate-700" />}
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{workspace?.companyName || authEmployer?.companyName || user?.fullName}</p>
+                  <p className={`mt-0.5 inline-flex items-center gap-1 text-xs ${workspace?.isApproved ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>
+                    {workspace?.isApproved && <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {workspace?.isApproved ? 'Verified organization' : 'Verification not complete'}
+                  </p>
+                </div>
+              </div>
+            </div>
+            {message && <div className={`mb-5 flex items-start justify-between gap-3 rounded-xl border p-3 text-sm ${message.kind === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200' : message.kind === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200' : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200'}`} role={message.kind === 'error' ? 'alert' : 'status'}><span>{message.text}</span><button type="button" onClick={() => setMessage(null)} aria-label="Dismiss message"><X className="h-4 w-4" /></button></div>}
             {renderContent()}
           </main>
         </div>
@@ -1198,11 +1417,11 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">Role summary<textarea className={`${controlClass} mt-1 min-h-24 py-2`} required minLength={10} maxLength={4000} value={jobDraft.summary} onChange={(event) => setJobDraft({ ...jobDraft, summary: event.target.value })} /></label>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Responsibilities (one per line)<textarea className={`${controlClass} mt-1 min-h-20 py-2`} maxLength={4000} value={jobDraft.responsibilities} onChange={(event) => setJobDraft({ ...jobDraft, responsibilities: event.target.value })} /></label>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Qualifications (one per line)<textarea className={`${controlClass} mt-1 min-h-20 py-2`} maxLength={4000} value={jobDraft.qualifications} onChange={(event) => setJobDraft({ ...jobDraft, qualifications: event.target.value })} /></label>
-          <fieldset className="space-y-3 sm:col-span-2"><legend className="text-xs font-semibold text-slate-700 dark:text-slate-300">Required skills and proficiency</legend>{jobDraft.skillRequirements.map((requirement, index) => <div key={index} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300"><span className="sr-only">Skill {index + 1}</span><select className={controlClass} required value={requirement.skillId} onChange={(event) => setJobDraft((current) => ({ ...current, skillRequirements: current.skillRequirements.map((item, itemIndex) => itemIndex === index ? { ...item, skillId: event.target.value } : item) }))}><option value="">Choose from the skills catalog</option>{skills.map((skill) => <option key={skill.id} value={skill.id} disabled={jobDraft.skillRequirements.some((item, itemIndex) => itemIndex !== index && item.skillId === skill.id)}>{skill.name}{skill.category ? ` · ${skill.category}` : ''}</option>)}</select></label><label className="text-xs font-semibold text-slate-700 dark:text-slate-300"><span className="sr-only">Skill {index + 1} proficiency</span><select className={controlClass} value={requirement.requiredLevel} onChange={(event) => setJobDraft((current) => ({ ...current, skillRequirements: current.skillRequirements.map((item, itemIndex) => itemIndex === index ? { ...item, requiredLevel: event.target.value as SkillLevel } : item) }))}>{(['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT'] as const).map((level) => <option key={level}>{readableStatus(level)}</option>)}</select></label>{jobDraft.skillRequirements.length > 1 && <button type="button" onClick={() => setJobDraft((current) => ({ ...current, skillRequirements: current.skillRequirements.filter((_item, itemIndex) => itemIndex !== index) }))} aria-label={`Remove skill ${index + 1}`} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Remove</button>}</div>)}<button type="button" disabled={skills.length === 0 || jobDraft.skillRequirements.length >= skills.length} onClick={() => setJobDraft((current) => ({ ...current, skillRequirements: [...current.skillRequirements, { skillId: '', requiredLevel: 'INTERMEDIATE' }] }))} className="min-h-9 rounded-lg border border-cyan-300 px-3 text-xs font-semibold text-cyan-900 hover:bg-cyan-50 disabled:opacity-50 dark:border-cyan-900 dark:text-cyan-200 dark:hover:bg-cyan-950/40">Add a skill requirement</button>{skillsError && <p className="text-xs text-rose-700 dark:text-rose-300">{skillsError}</p>}</fieldset>
+          <fieldset className="space-y-3 sm:col-span-2"><legend className="text-xs font-semibold text-slate-700 dark:text-slate-300">Catalog skills (optional)</legend><p className="text-xs text-slate-500 dark:text-slate-400">Add structured skills if they fit this role. For skills or qualifications outside the catalog, describe them in Qualifications above; you can publish without selecting catalog skills.</p>{jobDraft.skillRequirements.map((requirement, index) => <div key={index} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300"><span className="sr-only">Skill {index + 1}</span><select className={controlClass} required value={requirement.skillId} onChange={(event) => setJobDraft((current) => ({ ...current, skillRequirements: current.skillRequirements.map((item, itemIndex) => itemIndex === index ? { ...item, skillId: event.target.value } : item) }))}><option value="">Choose from the skills catalog</option>{skills.map((skill) => <option key={skill.id} value={skill.id} disabled={jobDraft.skillRequirements.some((item, itemIndex) => itemIndex !== index && item.skillId === skill.id)}>{skill.name}{skill.category ? ` · ${skill.category}` : ''}</option>)}</select></label><label className="text-xs font-semibold text-slate-700 dark:text-slate-300"><span className="sr-only">Skill {index + 1} proficiency</span><select className={controlClass} value={requirement.requiredLevel} onChange={(event) => setJobDraft((current) => ({ ...current, skillRequirements: current.skillRequirements.map((item, itemIndex) => itemIndex === index ? { ...item, requiredLevel: event.target.value as SkillLevel } : item) }))}>{(['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT'] as const).map((level) => <option key={level}>{readableStatus(level)}</option>)}</select></label>{jobDraft.skillRequirements.length > 1 && <button type="button" onClick={() => setJobDraft((current) => ({ ...current, skillRequirements: current.skillRequirements.filter((_item, itemIndex) => itemIndex !== index) }))} aria-label={`Remove skill ${index + 1}`} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Remove</button>}</div>)}<button type="button" disabled={skills.length === 0 || jobDraft.skillRequirements.length >= skills.length} onClick={() => setJobDraft((current) => ({ ...current, skillRequirements: [...current.skillRequirements, { skillId: '', requiredLevel: 'INTERMEDIATE' }] }))} className="min-h-9 rounded-lg border border-cyan-300 px-3 text-xs font-semibold text-cyan-900 hover:bg-cyan-50 disabled:opacity-50 dark:border-cyan-900 dark:text-cyan-200 dark:hover:bg-cyan-950/40">Add a skill requirement</button>{skillsError && <p className="text-xs text-rose-700 dark:text-rose-300">{skillsError}</p>}</fieldset>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Minimum salary (ETB)<input type="number" min="0" step="1" className={`${controlClass} mt-1`} value={jobDraft.salaryMinETB} onChange={(event) => setJobDraft({ ...jobDraft, salaryMinETB: event.target.value })} /></label>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Maximum salary (ETB)<input type="number" min="0" step="1" className={`${controlClass} mt-1`} value={jobDraft.salaryMaxETB} onChange={(event) => setJobDraft({ ...jobDraft, salaryMaxETB: event.target.value })} /></label>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">Application deadline<input type="date" min={new Date().toISOString().slice(0, 10)} className={`${controlClass} mt-1`} value={jobDraft.deadline} onChange={(event) => setJobDraft({ ...jobDraft, deadline: event.target.value })} /></label>
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 dark:border-slate-800 sm:col-span-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => { setShowJobForm(false); setEditingJobId(null); }} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Cancel</button><button type="submit" disabled={jobSaving || skills.length === 0} className={primaryButton}>{jobSaving ? 'Saving…' : editingJobId ? 'Save job changes' : 'Create and publish job'}</button></div>
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 dark:border-slate-800 sm:col-span-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => { setShowJobForm(false); setEditingJobId(null); }} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Cancel</button><button type="submit" disabled={jobSaving} className={primaryButton}>{jobSaving ? 'Saving…' : editingJobId ? 'Save job changes' : 'Create and publish job'}</button></div>
         </form>
       </section></div>}
     </div>

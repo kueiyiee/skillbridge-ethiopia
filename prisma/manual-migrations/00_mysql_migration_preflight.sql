@@ -1,4 +1,4 @@
--- SKILLBRIDGE ETHIOPIA — READ-ONLY MYSQL MIGRATION PREFLIGHT
+-- SKILLBRIDGE ETHIOPIA — READ-ONLY MYSQL/MARIADB MIGRATION PREFLIGHT
 -- Run this file FIRST in phpMyAdmin, with the intended existing database selected.
 -- It changes NOTHING. Do not run the apply script unless all checks pass.
 SELECT
@@ -29,8 +29,8 @@ WHERE table_schema = DATABASE()
 
 -- REQUIREMENTS BEFORE APPLY:
 -- 1. selected_database must be the correct existing SKILLBRIDGE database.
--- 2. database_distribution must be MySQL, not MariaDB.
--- 3. database_version must be MySQL 8.0.16 or newer (MySQL 8.4 recommended).
+-- 2. Use MySQL 8.0.16+ (MySQL 8.4 recommended) or MariaDB 10.11+.
+--    MariaDB 10.11.19 is the XAMPP compatibility target verified by this project.
 -- 4. users_table_exists must be 1 and users_table_engine must be InnoDB.
 -- 5. auth_version_column_exists must be 1.
 -- 6. A restorable backup must already exist.

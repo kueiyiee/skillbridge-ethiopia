@@ -1,5 +1,5 @@
-import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
+import { hashPassword } from '../auth/password-hasher';
 import { adminRecordIdSchema } from './admin.schemas';
 import {
   adminManagementCreateSchema,
@@ -64,7 +64,7 @@ export async function createManagedRecordController(req: Request, res: Response)
     }
     const data: Record<string, unknown> = { ...parsed.data.data };
     if (parsed.data.entity === 'users') {
-      data.passwordHash = await bcrypt.hash(String(data.password), 12);
+      data.passwordHash = await hashPassword(String(data.password));
       delete data.password;
     }
     const result = await createManagedRecord(parsed.data.entity, data, adminActor(req));

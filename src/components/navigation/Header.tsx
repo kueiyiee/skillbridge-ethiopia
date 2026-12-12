@@ -337,10 +337,10 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
                   type="button"
                   onClick={() => handleNavigate(page)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${active ? 'bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}
+                  className={`relative whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${active ? 'bg-app-primary-subtle text-app-primary-text' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}
                 >
                   {label}
-                  {active && <span className="absolute inset-x-3 -bottom-[1.15rem] h-0.5 rounded-full bg-slate-900 dark:bg-white" aria-hidden="true" />}
+                  {active && <span className="absolute inset-x-3 -bottom-[1.15rem] h-0.5 rounded-full bg-app-primary" aria-hidden="true" />}
                 </button>
               );
             })}
@@ -370,7 +370,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               <button
                 type="button"
                 onClick={() => handleNavigate('auth', { mode: 'signup' })}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-bold text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-app-primary px-4 text-xs font-bold text-app-button-primary-foreground shadow-sm transition-colors hover:bg-app-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus"
               >
                 Create account
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

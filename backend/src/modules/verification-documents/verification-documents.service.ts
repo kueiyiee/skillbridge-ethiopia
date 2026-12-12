@@ -104,8 +104,9 @@ export async function uploadEmployerVerificationDocument(actor: AuthActor, paylo
     throw new VerificationDocumentError('Employer document uploads are temporarily disabled until durable storage is configured.', 503);
   }
   const { bytes, extension } = decodeDocument(payload);
+  let scan: Awaited<ReturnType<typeof scanBufferWithClamAv>>;
   try {
-    await scanBufferWithClamAv(bytes);
+    scan = await scanBufferWithClamAv(bytes);
   } catch (error) {
     if (error instanceof MalwareScanError) {
       throw new VerificationDocumentError(error.message, error.statusCode);
@@ -165,7 +166,13 @@ export async function uploadEmployerVerificationDocument(actor: AuthActor, paylo
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
         [id, employer.rows[0].id, record.id, payload.category, originalFilename, storageKey, payload.contentType, bytes.length],
       );
-      await audit(query, actor.userId, 'EMPLOYER_VERIFICATION_DOCUMENT_UPLOADED', id, `Category: ${payload.category}; type: ${payload.contentType}; size: ${bytes.length} bytes.`);
+      await audit(
+        query,
+        actor.userId,
+        'EMPLOYER_VERIFICATION_DOCUMENT_UPLOADED',
+        id,
+        `Category: ${payload.category}; type: ${payload.contentType}; size: ${bytes.length} bytes; malware scan: ${scan.scanned ? scan.engine : 'not performed (development scanner unavailable)'}.`,
+      );
       return {
         id,
         employerId: employer.rows[0].id,
@@ -178,6 +185,7 @@ export async function uploadEmployerVerificationDocument(actor: AuthActor, paylo
         reviewNotes: null,
         submittedAt: new Date().toISOString(),
         reviewedAt: null,
+        malwareScan: scan,
       };
     });
     return document;

@@ -22,7 +22,12 @@ import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import { migrateDatabase } from '../../backend/src/infrastructure/database/migrate';
+import { applicationTables } from '../../backend/src/infrastructure/database/drizzle';
+import { expectedMigrationNames, migrateDatabase } from '../../backend/src/infrastructure/database/migrate';
+import { provisionAdminAccount } from '../../backend/src/infrastructure/database/provision-admin';
+import { verifyPasswordHash } from '../../backend/src/modules/auth/password-hasher';
+import { requireRole } from '../../backend/src/middleware/auth';
+import { seedDatabase } from '../../backend/src/infrastructure/database/seed';
 import { candidateSearchSchema } from '../../backend/src/modules/employers/employers.schemas';
 import { getEmployerReport, searchDiscoverableCandidates } from '../../backend/src/modules/employers/employers.repository';
 import { 
@@ -36,6 +41,7 @@ import {
 } from '../../backend/src/validation/schemas';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'skillbridge-secure-development-secret-key-2026';
+process.env.JWT_SECRET ??= JWT_SECRET;
 
 interface TestResult {
   category: string;
@@ -69,13 +75,17 @@ async function createTestDatabase() {
   }
 
   await migrateDatabase(testDatabaseUrl);
+  await migrateDatabase(testDatabaseUrl);
   process.env.DATABASE_URL = testDatabaseUrl;
   const { db } = await import('../../backend/src/infrastructure/database/drizzle');
   await db.init();
+  await db.query('DELETE FROM ai_nexus_messages WHERE "conversationId" = $1', ['test-conv-1']);
+  await db.query('DELETE FROM ai_nexus_conversations WHERE id = $1', ['test-conv-1']);
   await db.query(
-    'DELETE FROM users WHERE id IN ($1, $2, $3, $4, $5)',
-    ['usr-c1', 'usr-e1', 'usr-a1', 'usr-del-1', 'usr-rollback-check'],
+    'DELETE FROM users WHERE id IN ($1, $2, $3, $4, $5, $6)',
+    ['usr-c1', 'usr-e1', 'usr-e2', 'usr-a1', 'usr-del-1', 'usr-rollback-check'],
   );
+  await db.query('DELETE FROM skills WHERE id IN ($1, $2, $3)', ['sk-pg', 'sk-ts', 'sk-dk']);
 
   return {
     query: <T = any>(sql: string, params: unknown[] = []) => db.query<T>(sql, params),
@@ -118,6 +128,49 @@ export async function runApiTests(): Promise<TestResult[]> {
   console.log('[Setup] Connecting to disposable MySQL test database...');
   const testDb = await createTestDatabase();
 
+  await assertTest('Administrator Bootstrap', 'Provisioning hashes credentials with Argon2id and allows admin login', async () => {
+    const databaseUrl = process.env.TEST_DATABASE_URL;
+    if (!databaseUrl) throw new Error('TEST_DATABASE_URL is required.');
+    const email = `bootstrap-${randomUUID()}@example.test`;
+    const username = `bootstrap-${randomUUID().slice(0, 12)}`;
+    const password = `Admin-Bootstrap-${randomUUID()}!`;
+    try {
+      await provisionAdminAccount(databaseUrl, email, username, password);
+      const { rows: provisioned } = await testDb.query<{ id: string; username: string; role: string; isActive: number; emailVerified: number; passwordHash: string }>(
+        'SELECT id, username, role, isActive, emailVerified, passwordHash FROM users WHERE email = $1',
+        [email],
+      );
+      assert.equal(provisioned.length, 1);
+      assert.equal(provisioned[0].username, username);
+      assert.equal(provisioned[0].role, 'ADMIN');
+      assert.equal(Number(provisioned[0].isActive), 1);
+      assert.equal(Number(provisioned[0].emailVerified), 1);
+      assert.notEqual(provisioned[0].passwordHash, password);
+      assert.match(provisioned[0].passwordHash, /^\$argon2id\$/);
+      assert.equal(await verifyPasswordHash(password, provisioned[0].passwordHash), true);
+
+      await provisionAdminAccount(databaseUrl, email, username, `${password}-changed`);
+      const { rows: afterRetry } = await testDb.query<{ passwordHash: string }>(
+        'SELECT passwordHash FROM users WHERE email = $1',
+        [email],
+      );
+      assert.equal(afterRetry[0].passwordHash, provisioned[0].passwordHash);
+
+      const { login } = await import('../../backend/src/modules/auth/auth.service');
+      const session = await login({ email: username, password });
+      assert.equal(session.user.role, 'ADMIN');
+    } finally {
+      const { rows: createdUser } = await testDb.query<{ id: string }>(
+        'SELECT id FROM users WHERE email = $1',
+        [email],
+      );
+      if (createdUser[0]) {
+        await testDb.query('DELETE FROM platform_audit_logs WHERE userId = $1', [createdUser[0].id]);
+        await testDb.query('DELETE FROM users WHERE id = $1', [createdUser[0].id]);
+      }
+    }
+  });
+
   // Seed baseline test records
   const passwordHash = await bcrypt.hash('SkillBridge2026!', 10);
   await testDb.query(
@@ -144,9 +197,33 @@ export async function runApiTests(): Promise<TestResult[]> {
 
   // CATEGORY 1: DATABASE INTEGRITY
   console.log('\n--- 1. Relational Database & Entity Integrity ---');
-  await assertTest('Database', 'MySQL migrations, relations, foreign keys, and indexes initialize', async () => {
+  await assertTest('Database', 'Database connection, ordered migration ledger, and all application tables initialize', async () => {
+    const connection = await testDb.query<{ connected: number }>('SELECT 1 AS connected');
+    assert.equal(Number(connection.rows[0]?.connected), 1);
+    const tableResult = await testDb.query<{ tableName: string }>(
+      `SELECT TABLE_NAME AS tableName FROM information_schema.tables
+       WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'`,
+    );
+    const actualTables = new Set(tableResult.rows.map(({ tableName }) => tableName));
+    const missingTables = applicationTables.filter((table) => !actualTables.has(table));
+    assert.deepEqual(missingTables, []);
+    const migrationLedger = await testDb.query<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM skillbridge_migrations',
+    );
+    assert.equal(Number(migrationLedger.rows[0]?.count), expectedMigrationNames.length);
     const res = await testDb.query<{ count: string }>('SELECT count(*) as count FROM users');
     if (parseInt(res.rows[0]?.count || '0', 10) !== 3) throw new Error('User count mismatch');
+  });
+
+  await assertTest('Database', 'Curated skill and assessment seeding is idempotent', async () => {
+    const databaseUrl = process.env.TEST_DATABASE_URL;
+    if (!databaseUrl) throw new Error('TEST_DATABASE_URL is required.');
+    await seedDatabase(databaseUrl);
+    await seedDatabase(databaseUrl);
+    const skills = await testDb.query<{ count: number }>('SELECT COUNT(*) AS count FROM skills');
+    const questions = await testDb.query<{ count: number }>('SELECT COUNT(*) AS count FROM skill_assessment_questions');
+    assert.equal(Number(skills.rows[0]?.count), 7);
+    assert.equal(Number(questions.rows[0]?.count), 35);
   });
 
   await assertTest('Database', 'MySQL enforces foreign keys and case-insensitive email uniqueness', async () => {
@@ -359,6 +436,52 @@ export async function runApiTests(): Promise<TestResult[]> {
     const employerRole: string = 'EMPLOYER';
     const requiredRole: string = 'JOB_SEEKER';
     if (employerRole === requiredRole) throw new Error('Employer permitted to apply for vacancies');
+  });
+
+  await assertTest('Authorization', 'Employers are rejected by the actual candidate-only route guard', async () => {
+    let statusCode = 200;
+    let nextCalled = false;
+    const response = {
+      status(code: number) { statusCode = code; return this; },
+      json() { return this; },
+    };
+    requireRole('JOB_SEEKER')(
+      { user: { userId: 'usr-e1', role: 'EMPLOYER' } } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(statusCode, 403);
+    assert.equal(nextCalled, false);
+  });
+
+  await assertTest('Authorization', 'Non-administrators are rejected by the actual admin-only route guard', async () => {
+    let statusCode = 200;
+    let nextCalled = false;
+    const response = {
+      status(code: number) { statusCode = code; return this; },
+      json() { return this; },
+    };
+    requireRole('ADMIN')(
+      { user: { userId: 'usr-c1', role: 'JOB_SEEKER' } } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(statusCode, 403);
+    assert.equal(nextCalled, false);
+  });
+
+  await assertTest('Authorization', 'Administrators pass the actual admin-only route guard', async () => {
+    let nextCalled = false;
+    const response = {
+      status(code: number) { throw new Error(`Unexpected HTTP ${code}`); },
+      json() { throw new Error('Unexpected authorization response'); },
+    };
+    requireRole('ADMIN')(
+      { user: { userId: 'usr-a1', role: 'ADMIN' } } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(nextCalled, true);
   });
 
   // CATEGORY 4: RECRUITMENT WORKFLOWS & PERSISTENCE

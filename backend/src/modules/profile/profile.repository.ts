@@ -56,6 +56,7 @@ export async function getAccountProfile(actor: AuthActor) {
 }
 
 export class ProfileConflictError extends Error {}
+export class ProfileNotFoundError extends Error {}
 
 export async function updateAccountProfile(actor: AuthActor, input: ProfileUpdateInput): Promise<void> {
   const username = input.username?.trim().toLowerCase() || null;
@@ -138,12 +139,54 @@ export async function updateAccountProfile(actor: AuthActor, input: ProfileUpdat
   });
 }
 
-export async function updateProfileImage(userId: string, kind: 'avatar' | 'cover', url: string): Promise<void> {
+export async function updateProfileImage(userId: string, kind: 'avatar' | 'cover' | 'logo', url: string): Promise<void> {
+  if (kind === 'logo') {
+    await db.transaction(async ({ query }) => {
+      const profile = await query<{ id: string }>(
+        'SELECT id FROM employer_profiles WHERE "userId" = $1 AND "archivedAt" IS NULL FOR UPDATE',
+        [userId]
+      );
+      const employer = profile.rows[0];
+      if (!employer) throw new ProfileNotFoundError('Organization profile not found.');
+      await query(
+        'UPDATE employer_profiles SET "logoUrl" = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE id = $2',
+        [url, employer.id]
+      );
+      await query(
+        `INSERT INTO platform_audit_logs (id, "userId", action, "entityType", "entityId", details)
+         VALUES ($1, $2, 'EMPLOYER_LOGO_UPDATED', 'EmployerProfile', $3, 'Organization logo uploaded or replaced.')`,
+        [`audit-${randomUUID()}`, userId, employer.id]
+      );
+    });
+    return;
+  }
   const column = kind === 'avatar' ? '"avatarUrl"' : '"coverUrl"';
   await db.query(`UPDATE users SET ${column} = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE id = $2`, [url, userId]);
 }
 
-export async function removeProfileImage(userId: string, kind: 'avatar' | 'cover'): Promise<string | null> {
+export async function removeProfileImage(userId: string, kind: 'avatar' | 'cover' | 'logo'): Promise<string | null> {
+  if (kind === 'logo') {
+    return db.transaction(async ({ query }) => {
+      const profile = await query<{ id: string; imageUrl: string | null }>(
+        'SELECT id, "logoUrl" AS "imageUrl" FROM employer_profiles WHERE "userId" = $1 AND "archivedAt" IS NULL FOR UPDATE',
+        [userId]
+      );
+      const employer = profile.rows[0];
+      if (!employer) throw new ProfileNotFoundError('Organization profile not found.');
+      if (employer.imageUrl) {
+        await query(
+          'UPDATE employer_profiles SET "logoUrl" = NULL, "updatedAt" = CURRENT_TIMESTAMP WHERE id = $1',
+          [employer.id]
+        );
+        await query(
+          `INSERT INTO platform_audit_logs (id, "userId", action, "entityType", "entityId", details)
+           VALUES ($1, $2, 'EMPLOYER_LOGO_REMOVED', 'EmployerProfile', $3, 'Organization logo removed.')`,
+          [`audit-${randomUUID()}`, userId, employer.id]
+        );
+      }
+      return employer.imageUrl || null;
+    });
+  }
   const column = kind === 'avatar' ? '"avatarUrl"' : '"coverUrl"';
   const result = await db.query<{ imageUrl: string | null }>(`SELECT ${column} AS "imageUrl" FROM users WHERE id = $1`, [userId]);
   await db.query(`UPDATE users SET ${column} = NULL, "updatedAt" = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
