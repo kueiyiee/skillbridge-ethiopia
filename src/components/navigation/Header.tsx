@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import {
   ArrowRight,
@@ -114,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
     if (!isMenuOpen) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !menuContainerRef.current?.contains(event.target)) {
+      if (event.target instanceof Node && !menuContainerRef.current?.contains(event.target) && !menuPanelRef.current?.contains(event.target)) {
         setIsMenuOpen(false);
       }
     };
@@ -149,7 +150,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         firstVisibleControl?.focus();
       });
     }
-  }, [isDashboardPage, isMenuOpen]);
+  }, [isMenuOpen]);
 
   useEffect(() => {
     setIsMenuOpen(false);
@@ -257,7 +258,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </>
             )}
           </nav>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
@@ -276,7 +278,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       >
         {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
       </button>
-      {isMenuOpen && (
+      {isMenuOpen && createPortal(
         <div className="public-mobile-menu-layer" role="dialog" aria-modal="true" aria-label="Main navigation">
           <button type="button" className="public-mobile-menu-backdrop" aria-label="Close navigation menu" onClick={() => setIsMenuOpen(false)} />
           <nav
