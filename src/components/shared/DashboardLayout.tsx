@@ -130,7 +130,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       event.preventDefault();
       if (!sidebarResizeMode) setSidebarResizeMode(true);
       const step = event.shiftKey ? 32 : 16;
-      resizeSidebar(sidebarWidth + (event.key === 'ArrowRight' ? step : -step));
+      resizeSidebar(sidebarWidth + (event.key === 'ArrowRight' ? step : -step) * (sidebarSide === 'left' ? 1 : -1));
     }
   };
 
