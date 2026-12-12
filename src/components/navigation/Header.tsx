@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Mail,
   Menu,
+  MoreVertical,
   Shield,
   Settings,
   Sparkles,
@@ -107,14 +108,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       setIsMobileDashboardMenu(false);
       return;
     }
-    const query = window.matchMedia('(max-width: 1023px)');
-    const updateViewport = () => {
-      setIsMobileDashboardMenu(query.matches);
-      setIsMenuOpen(false);
-    };
-    updateViewport();
-    query.addEventListener('change', updateViewport);
-    return () => query.removeEventListener('change', updateViewport);
+    setIsMobileDashboardMenu(true);
+    setIsMenuOpen(false);
   }, [isDashboardPage, isSeekerDashboard]);
 
   useEffect(() => {
@@ -184,25 +179,24 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
 
   const renderDashboardMenu = () => (
     <div className="relative" ref={menuContainerRef}>
-      {isMobileDashboardMenu && (
+      {isDashboardPage && (
         <button
           ref={menuButtonRef}
           type="button"
           onClick={() => {
-            if (window.matchMedia('(min-width: 1024px)').matches) return;
             setIsMenuOpen((open) => !open);
           }}
-          className="public-nav-trigger lg:hidden"
+          className="public-nav-trigger"
           aria-label={isMenuOpen ? 'Close workspace menu' : 'Open workspace menu'}
           aria-expanded={isMenuOpen}
           aria-controls="dashboard-navigation-panel"
         >
-          {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
         </button>
       )}
       {isMenuOpen && isMobileDashboardMenu && (
-        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-50 bg-slate-950/50 p-0 lg:hidden">
-          <button type="button" className="absolute inset-0 lg:hidden" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
+        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-50 bg-slate-950/50 p-0">
+          <button type="button" className="absolute inset-0" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
           <nav
             ref={menuPanelRef}
             id="dashboard-navigation-panel"
@@ -212,7 +206,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
           >
             <div className="mb-2 flex items-center justify-between px-3 pb-2 pt-1">
               <p className="public-nav-heading">{isSeekerDashboard ? 'WORKSPACE' : isEmployerDashboard ? 'Employer workspace' : 'Workspace'}</p>
-              <button type="button" onClick={closeDashboardMenu} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden" aria-label="Close workspace menu">
+              <button type="button" onClick={closeDashboardMenu} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Close workspace menu">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
