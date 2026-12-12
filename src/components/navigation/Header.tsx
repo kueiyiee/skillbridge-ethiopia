@@ -195,8 +195,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         </button>
       )}
       {isMenuOpen && isMobileDashboardMenu && (
-        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-50 bg-slate-950/50 p-0 lg:hidden">
-          <button type="button" className="absolute inset-0 lg:hidden" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
+        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-50 bg-slate-950/50 p-0">
+          <button type="button" className="absolute inset-0" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
           <nav
             ref={menuPanelRef}
             id="dashboard-navigation-panel"
@@ -206,7 +206,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
           >
             <div className="mb-2 flex items-center justify-between px-3 pb-2 pt-1">
               <p className="public-nav-heading">{isSeekerDashboard ? 'WORKSPACE' : isEmployerDashboard ? 'Employer workspace' : 'Workspace'}</p>
-              <button type="button" onClick={closeDashboardMenu} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden" aria-label="Close workspace menu">
+              <button type="button" onClick={closeDashboardMenu} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Close workspace menu">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
