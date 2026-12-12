@@ -360,9 +360,10 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
           </nav>
         )}
 
-        <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
+        <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 sm:gap-3">
           {isDashboardPage && <div className="order-2 sm:order-1">{renderDashboardMenu()}</div>}
-          {!isDashboardPage && renderPublicMenu('right')}
+          {!isDashboardPage && <div className="order-1">{<ThemeSwitcher />}</div>}
+          {!isDashboardPage && <div className="order-2">{renderPublicMenu('right')}</div>}
           {!isDashboardPage && !isLoading && (user ? (
             <button
               type="button"
@@ -391,7 +392,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </button>
             </div>
           ))}
-          <div className={isDashboardPage ? "order-1 sm:order-2" : ""}><ThemeSwitcher /></div>
+          {isDashboardPage && <div className="order-1 sm:order-2"><ThemeSwitcher /></div>}
         </div>
       </div>
     </header>
