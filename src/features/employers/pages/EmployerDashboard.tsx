@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
+  ArrowLeft,
   Briefcase,
   Building2,
   CheckCircle2,
@@ -129,6 +130,8 @@ const applicationStageTemplates: Partial<Record<ApplicationStatus, { label: stri
   REJECTED: { label: 'Polite rejection', note: 'Thank you for your interest and the time you invested in applying. We will not be moving forward with your application at this time, and we wish you success in your search.' },
 };
 
+const MIN_EMPLOYER_SIDEBAR_WIDTH = 208;
+const MIN_EMPLOYER_MAIN_WIDTH = 320;
 const controlClass = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-cyan-600 focus:ring-4 focus:ring-cyan-600/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
 const primaryButton = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#10243c] px-4 text-sm font-semibold text-white transition hover:bg-cyan-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-cyan-800 dark:hover:bg-cyan-700';
 
@@ -357,6 +360,14 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30');
   const [skillsError, setSkillsError] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('skillbridge_employer_sidebar_collapsed') === 'true');
+  const [sidebarSide, setSidebarSide] = useState<'left' | 'right'>(() => localStorage.getItem('skillbridge_employer_sidebar_side') === 'right' ? 'right' : 'left');
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const stored = Number(localStorage.getItem('skillbridge_employer_sidebar_width'));
+    return Number.isFinite(stored) && stored >= MIN_EMPLOYER_SIDEBAR_WIDTH ? stored : 264;
+  });
+  const [sidebarResizing, setSidebarResizing] = useState(false);
+  const sidebarLayoutRef = useRef<HTMLDivElement>(null);
+  const sidebarResizeRef = useRef<{ pointerId: number; startX: number; startWidth: number; direction: 1 | -1 } | null>(null);
   const [jobQuery, setJobQuery] = useState('');
   const [jobStatusFilter, setJobStatusFilter] = useState('');
   const [applicationQuery, setApplicationQuery] = useState('');
@@ -453,6 +464,30 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   useEffect(() => {
     localStorage.setItem('skillbridge_employer_sidebar_collapsed', String(sidebarCollapsed));
   }, [sidebarCollapsed]);
+
+  const getMaxEmployerSidebarWidth = () => Math.max(MIN_EMPLOYER_SIDEBAR_WIDTH, (sidebarLayoutRef.current?.clientWidth ?? window.innerWidth) - MIN_EMPLOYER_MAIN_WIDTH - 48);
+  const resizeEmployerSidebar = (width: number) => {
+    const nextWidth = Math.min(getMaxEmployerSidebarWidth(), Math.max(MIN_EMPLOYER_SIDEBAR_WIDTH, width));
+    setSidebarWidth(nextWidth);
+    localStorage.setItem('skillbridge_employer_sidebar_width', String(nextWidth));
+  };
+  const handleEmployerResizeStart = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    sidebarResizeRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth, direction: sidebarSide === 'left' ? 1 : -1 };
+    setSidebarResizing(true);
+  };
+  const handleEmployerResizeMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = sidebarResizeRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    resizeEmployerSidebar(drag.startWidth + drag.direction * (event.clientX - drag.startX));
+  };
+  const handleEmployerResizeEnd = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (sidebarResizeRef.current?.pointerId !== event.pointerId) return;
+    sidebarResizeRef.current = null;
+    setSidebarResizing(false);
+  };
   useEffect(() => {
     if (!focusId) return;
     const frame = window.requestAnimationFrame(() => {
@@ -1292,8 +1327,8 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   return (
     <div className="dashboard-shell min-h-[calc(100vh-4rem)] text-slate-950 dark:text-slate-100">
       <div className="mx-auto max-w-screen-2xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-        <div className={`grid min-h-[calc(100vh-8rem)] gap-5 ${sidebarCollapsed ? 'lg:grid-cols-[72px_minmax(0,1fr)]' : 'lg:grid-cols-[248px_minmax(0,1fr)]'}`}>
-          <aside className={`sb-glass sb-clay sticky top-20 hidden max-h-[calc(100dvh-6.5rem)] self-start overflow-y-auto rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75 lg:block ${sidebarCollapsed ? 'px-2' : ''}`}>
+        <div ref={sidebarLayoutRef} style={{ gridTemplateColumns: sidebarCollapsed ? '72px minmax(0,1fr)' : `${sidebarWidth}px minmax(0,1fr)`, direction: sidebarSide === 'right' ? 'rtl' : 'ltr', userSelect: sidebarResizing ? 'none' : undefined }} className="grid min-h-[calc(100vh-8rem)] gap-5">
+          <aside dir="ltr" className={`sb-glass sb-clay relative sticky top-20 hidden max-h-[calc(100dvh-6.5rem)] self-start overflow-y-auto rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/75 lg:block ${sidebarCollapsed ? 'px-2' : ''}`}>
             <div className={`mb-4 flex items-center border-b border-slate-200 pb-4 dark:border-slate-800 ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-3'}`}>
               {!sidebarCollapsed && <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#10243c] text-white">
@@ -1306,6 +1341,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recruitment workspace</p>
                 </div>
               </div>}
+              <button type="button" onClick={() => { const next = sidebarSide === 'left' ? 'right' : 'left'; setSidebarSide(next); localStorage.setItem('skillbridge_employer_sidebar_side', next); }} aria-label={`Move employer sidebar to the ${sidebarSide === 'left' ? 'right' : 'left'} side`} title="Move sidebar to the opposite side" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-slate-300 dark:hover:bg-slate-800">{sidebarSide === 'left' ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}</button>
               <button type="button" onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} aria-label={sidebarCollapsed ? 'Expand employer navigation' : 'Collapse employer navigation'} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-slate-300 dark:hover:bg-slate-800">{sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}</button>
             </div>
             <EmployerWorkspaceNavigation
@@ -1314,8 +1350,9 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
               onSelectSection={selectSection}
               onNavigate={navigateFromWorkspace}
             />
+            <button type="button" onPointerDown={handleEmployerResizeStart} onPointerMove={handleEmployerResizeMove} onPointerUp={(event) => { handleEmployerResizeMove(event); handleEmployerResizeEnd(event); if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} onPointerCancel={handleEmployerResizeEnd} onLostPointerCapture={handleEmployerResizeEnd} onKeyDown={(event) => { if (event.key === 'Escape') setSidebarResizing(false); if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); resizeEmployerSidebar(sidebarWidth + (event.key === 'ArrowRight' ? 16 : -16) * (sidebarSide === 'left' ? 1 : -1)); } }} aria-label="Resize employer sidebar. Drag the inner edge or use arrow keys." aria-valuemin={MIN_EMPLOYER_SIDEBAR_WIDTH} aria-valuemax={getMaxEmployerSidebarWidth()} aria-valuenow={sidebarWidth} aria-orientation="vertical" role="separator" tabIndex={0} className={`absolute inset-y-0 z-10 hidden w-3 cursor-col-resize touch-none bg-transparent focus-visible:bg-cyan-400/20 lg:block ${sidebarSide === 'left' ? '-right-1.5' : '-left-1.5'} ${sidebarResizing ? 'bg-cyan-400/20' : ''}`} />
           </aside>
-          <main className="sb-content-panel min-w-0 rounded-2xl border border-white/70 bg-white/55 p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-900/45 sm:p-6 lg:p-7">
+          <main dir="ltr" className="sb-content-panel min-w-0 rounded-2xl border border-white/70 bg-white/55 p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-900/45 sm:p-6 lg:p-7">
             <div className="mb-4 flex justify-end"><DashboardNotificationCenter role="EMPLOYER" enabled={Boolean(workspace?.isApproved)} onOpen={() => selectSection('messages')} /></div>
             <div className="mb-6 hidden items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800 lg:flex">
               <div><p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Employer workspace <span className="px-1 text-slate-300">/</span> {currentItem.groupLabel}</p><h1 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{currentItem.label}</h1></div>
