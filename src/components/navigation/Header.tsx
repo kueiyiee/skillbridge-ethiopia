@@ -94,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       ...(item.section ? { params: { section: item.section, ...(item.focusId ? { focus: item.focusId } : {}) } } : {}),
       ...(item.action ? { action: item.action } : {}),
     }))) : [];
-  const navigationItems = isDashboardPage
+  const navigationItems: NavigationItem[] = isDashboardPage
     ? [...workspaceNavigation, ...(role === 'JOB_SEEKER' ? jobSeekerAccountNavigation.map(({ page, label, icon: Icon }) => ({ page: page || 'account-profile', label, icon: Icon, groupLabel: 'Account' })) : [])]
     : publicNavigation;
   const closeDashboardMenu = () => {
@@ -193,7 +193,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
           {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
         </button>
       )}
-      {isMenuOpen && isDashboardPage && (
+      {isMenuOpen && isDashboardPage && createPortal(
         <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-[100] bg-slate-950/60 p-0">
           <button type="button" className="absolute inset-0" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
           <nav
