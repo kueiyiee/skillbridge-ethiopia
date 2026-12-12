@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
   jobSeekerAccountNavigation,
   jobSeekerWorkspaceNavigation,
@@ -11,6 +12,7 @@ const MIN_SIDEBAR_WIDTH = 208;
 const MIN_MAIN_CONTENT_WIDTH = 320;
 const DEFAULT_SIDEBAR_WIDTH = 248;
 const SIDEBAR_WIDTH_STORAGE_KEY = 'skillbridge_seeker_sidebar_width';
+const SIDEBAR_SIDE_STORAGE_KEY = 'skillbridge_seeker_sidebar_side';
 
 interface DashboardLayoutProps {
   activeTab: string;
@@ -63,7 +65,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   children,
 }) => {
   const layoutRef = React.useRef<HTMLDivElement>(null);
-  const resizeDragRef = React.useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
+  const resizeDragRef = React.useRef<{ pointerId: number; startX: number; startWidth: number; direction: 1 | -1 } | null>(null);
+  const [sidebarSide, setSidebarSide] = React.useState<'left' | 'right'>(() => localStorage.getItem(SIDEBAR_SIDE_STORAGE_KEY) === 'right' ? 'right' : 'left');
   const [sidebarWidth, setSidebarWidth] = React.useState(() => {
     const storedWidth = Number(localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY));
     return Number.isFinite(storedWidth) && storedWidth >= MIN_SIDEBAR_WIDTH ? storedWidth : DEFAULT_SIDEBAR_WIDTH;
@@ -92,7 +95,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     if (event.button !== 0 || !event.isPrimary) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    resizeDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth };
+    resizeDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth, direction: sidebarSide === 'left' ? 1 : -1 };
     setSidebarResizing(true);
   };
 
@@ -100,7 +103,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     const drag = resizeDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
-    resizeSidebar(drag.startWidth + event.clientX - drag.startX);
+    resizeSidebar(drag.startWidth + drag.direction * (event.clientX - drag.startX));
   };
 
   const handleResizePointerEnd = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -163,12 +166,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         style={{
           userSelect: sidebarResizing ? 'none' : undefined,
           '--seeker-sidebar-width': `${sidebarWidth}px`,
+          direction: sidebarSide === 'right' ? 'rtl' : 'ltr',
         } as React.CSSProperties}
         className="dashboard-seeker-layout mx-auto grid max-w-[1480px] gap-4 px-4 sm:px-6 lg:gap-5 lg:px-8"
       >
-        <aside style={{ width: sidebarWidth }} className="sticky top-20 hidden h-[calc(100dvh-6.5rem)] min-h-0 self-start flex-col overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 lg:flex" aria-label="Job seeker dashboard navigation">
+        <aside dir="ltr" style={{ width: sidebarWidth }} className="relative sticky top-20 hidden h-[calc(100dvh-6.5rem)] min-h-0 self-start flex-col overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 lg:flex" aria-label="Job seeker dashboard navigation">
           <div className="border-b border-slate-100 px-2 pb-3 pt-1 dark:border-slate-800">
-            <BrandLogo size="sm" />
+            <div className="flex items-center justify-between gap-2"><BrandLogo size="sm" /><button type="button" onClick={() => { const next = sidebarSide === 'left' ? 'right' : 'left'; setSidebarSide(next); localStorage.setItem(SIDEBAR_SIDE_STORAGE_KEY, next); }} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-slate-300 dark:hover:bg-slate-800" aria-label={`Move job seeker sidebar to the ${sidebarSide === 'left' ? 'right' : 'left'} side`} title="Move sidebar to the opposite side">{sidebarSide === 'left' ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}</button></div>
             <p className="mt-3 pl-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Career Workspace</p>
           </div>
           <nav className="flex-none py-2" aria-label="Career workspace navigation">
@@ -207,11 +211,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             aria-valuenow={sidebarWidth}
             aria-orientation="vertical"
             role="separator"
-            className={`absolute inset-y-0 -right-1.5 z-10 hidden w-3 cursor-col-resize touch-none bg-transparent outline-none focus-visible:bg-cyan-400/20 ${sidebarResizing ? 'bg-cyan-400/20' : sidebarResizeMode ? 'bg-cyan-400/10' : ''}`}
+            className={`absolute inset-y-0 ${sidebarSide === 'left' ? '-right-1.5' : '-left-1.5'} z-10 hidden w-3 cursor-col-resize touch-none bg-transparent outline-none focus-visible:bg-cyan-400/20 ${sidebarResizing ? 'bg-cyan-400/20' : sidebarResizeMode ? 'bg-cyan-400/10' : ''}`}
           />
         </aside>
 
-        <main className="min-w-0 space-y-4">
+        <main dir="ltr" className="min-w-0 space-y-4">
           <div className="flex justify-end"><DashboardNotificationCenter role="JOB_SEEKER" onOpen={() => onTabChange('messages')} /></div>
           {heroBanner}
           {children}
