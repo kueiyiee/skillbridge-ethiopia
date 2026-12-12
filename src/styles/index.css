@@ -753,7 +753,7 @@ textarea {
   touch-action: manipulation;
 }
 
-.public-mobile-menu-panel {
+.public-nav-panel.public-mobile-menu-panel {
   position: fixed;
   z-index: 1;
   top: calc(env(safe-area-inset-top) + 4.25rem);
