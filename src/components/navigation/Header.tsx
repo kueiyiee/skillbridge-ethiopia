@@ -321,7 +321,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
             ) : null}
             <p className="public-nav-tagline">Bridging Talent to Opportunity Through Verified Skills.</p>
           </nav>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
