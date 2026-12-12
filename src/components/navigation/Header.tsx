@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Mail,
   Menu,
+  MoreVertical,
   Shield,
   Settings,
   Sparkles,
@@ -107,14 +108,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       setIsMobileDashboardMenu(false);
       return;
     }
-    const query = window.matchMedia('(max-width: 1023px)');
-    const updateViewport = () => {
-      setIsMobileDashboardMenu(query.matches);
-      setIsMenuOpen(false);
-    };
-    updateViewport();
-    query.addEventListener('change', updateViewport);
-    return () => query.removeEventListener('change', updateViewport);
+    setIsMobileDashboardMenu(true);
+    setIsMenuOpen(false);
   }, [isDashboardPage, isSeekerDashboard]);
 
   useEffect(() => {
@@ -184,20 +179,19 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
 
   const renderDashboardMenu = () => (
     <div className="relative" ref={menuContainerRef}>
-      {isMobileDashboardMenu && (
+      {isDashboardPage && (
         <button
           ref={menuButtonRef}
           type="button"
           onClick={() => {
-            if (window.matchMedia('(min-width: 1024px)').matches) return;
             setIsMenuOpen((open) => !open);
           }}
-          className="public-nav-trigger lg:hidden"
+          className="public-nav-trigger"
           aria-label={isMenuOpen ? 'Close workspace menu' : 'Open workspace menu'}
           aria-expanded={isMenuOpen}
           aria-controls="dashboard-navigation-panel"
         >
-          {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
         </button>
       )}
       {isMenuOpen && isMobileDashboardMenu && (
