@@ -92,7 +92,9 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
       ...(item.section ? { params: { section: item.section, ...(item.focusId ? { focus: item.focusId } : {}) } } : {}),
       ...(item.action ? { action: item.action } : {}),
     }))) : [];
-  const navigationItems = isDashboardPage ? workspaceNavigation : publicNavigation;
+  const navigationItems = isDashboardPage
+    ? [...workspaceNavigation, ...(role === 'JOB_SEEKER' ? jobSeekerAccountNavigation.map(({ page, label, icon: Icon }) => ({ page: page || 'account-profile', label, icon: Icon, groupLabel: 'Account' })) : [])]
+    : publicNavigation;
   const closeDashboardMenu = () => {
     setIsMenuOpen(false);
     menuButtonRef.current?.focus();
@@ -189,15 +191,16 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
           {isMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
         </button>
       )}
-      {isMenuOpen && isMobileDashboardMenu && (
-        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-50 bg-slate-950/50 p-0">
+      {isMenuOpen && isDashboardPage && (
+        <div role="dialog" aria-modal="true" aria-label="Workspace navigation" className="fixed inset-0 z-[100] bg-slate-950/60 p-0">
           <button type="button" className="absolute inset-0" aria-label="Close workspace menu" onClick={closeDashboardMenu} />
           <nav
             ref={menuPanelRef}
             id="dashboard-navigation-panel"
             onKeyDown={handleDashboardMenuKeyDown}
-            className="public-nav-panel dashboard-mobile-nav absolute inset-y-0 left-0 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-r-2xl border p-3"
+            className="public-nav-panel dashboard-mobile-nav fixed inset-y-0 left-0 z-[101] flex w-[min(21rem,88vw)] flex-col overflow-x-hidden overflow-y-auto rounded-r-2xl border p-3 shadow-2xl"
             aria-label="Workspace navigation"
+            style={{ backgroundColor: "var(--color-surface-elevated)", color: "var(--color-text-primary)", minHeight: "100dvh", paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
           >
             <div className="mb-2 flex items-center justify-between px-3 pb-2 pt-1">
               <p className="public-nav-heading">{isSeekerDashboard ? 'WORKSPACE' : isEmployerDashboard ? 'Employer workspace' : 'Workspace'}</p>
@@ -206,7 +209,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </button>
             </div>
             <div className="space-y-1">
-              {navigationItems.map(({ page, label, icon: Icon, params, groupLabel }, index) => {
+              {navigationItems.length === 0 ? <p className="px-3 py-6 text-sm text-slate-500">No workspace pages are available for this account.</p> : navigationItems.map(({ page, label, icon: Icon, params, groupLabel, disabled }, index) => {
                 const currentSection = new URLSearchParams(location.search).get('section') || 'overview';
                 const currentTab = new URLSearchParams(location.search).get('tab') || 'overview';
                 const isActive = page === currentPage
@@ -219,9 +222,9 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
                   <button
                     key={`${page}-${label}`}
                     type="button"
-                    disabled={Boolean((workspaceNavigation.find((item) => item.page === page && item.label === label))?.disabled)}
+                    disabled={Boolean(disabled)}
                     onClick={() => handleNavigate(page, params)}
-                    className="public-nav-item disabled:cursor-not-allowed disabled:opacity-40"
+                    className="public-nav-item min-h-12 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                     aria-current={isActive ? 'page' : undefined}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
