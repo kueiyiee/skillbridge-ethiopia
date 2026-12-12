@@ -267,7 +267,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         ref={menuButtonRef}
         type="button"
         onClick={() => setIsMenuOpen((open) => !open)}
-        className="public-nav-trigger xl:hidden"
+        className="public-nav-trigger 2xl:hidden"
         aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
         aria-expanded={isMenuOpen}
         aria-controls="public-navigation-panel"
@@ -330,7 +330,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         </div>
 
         {!isDashboardPage && (
-          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 xl:flex" aria-label="Primary navigation">
+          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 2xl:flex" aria-label="Primary navigation">
             {publicNavigation.map(({ page, label }) => {
               const active = isPublicPage && currentPage === page;
               return (
