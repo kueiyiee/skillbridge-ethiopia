@@ -311,17 +311,17 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
 
   return (
     <header className="public-header sticky top-0 z-40 border-b">
-      <div className="mx-auto flex min-h-16 max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6 xl:gap-6 xl:px-8">
+      <div className="mx-auto flex min-h-14 w-full max-w-screen-2xl items-center justify-between gap-2 px-3 py-2 sm:min-h-16 sm:gap-3 sm:px-6 sm:py-0 xl:gap-6 xl:px-8">
         <div className="flex min-w-0 flex-1 items-center">
           {isDashboardPage && role === 'EMPLOYER' && (
-            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-label="Company logo">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl sm:h-10 sm:w-10 border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-label="Company logo">
               {employerProfile?.logoUrl
                 ? <img src={employerProfile.logoUrl} alt="Company logo" className="h-full w-full object-contain p-1" />
                 : <span className="text-sm font-bold text-slate-500">{(employerProfile?.companyName || user?.institutionOrCompany || 'C').trim().slice(0, 1).toUpperCase()}</span>}
             </div>
           )}
           {isDashboardPage && role === 'JOB_SEEKER' && (
-            <div className="h-10 w-10 overflow-hidden rounded-full border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-label="Job seeker profile picture">
+            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full sm:h-10 sm:w-10 border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-label="Job seeker profile picture">
               {user?.avatarUrl
                 ? <img src={user.avatarUrl} alt="Your profile" className="h-full w-full object-cover" />
                 : <span className="flex h-full w-full items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-200">{(user?.fullName || 'U').trim().slice(0, 1).toUpperCase()}</span>}
@@ -349,8 +349,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
           </nav>
         )}
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {isDashboardPage && renderDashboardMenu()}
+        <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
+          {isDashboardPage && <div className="order-2 sm:order-1">{renderDashboardMenu()}</div>}
           {!isDashboardPage && renderPublicMenu('right')}
           {!isDashboardPage && !isLoading && (user ? (
             <button
@@ -380,7 +380,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               </button>
             </div>
           ))}
-          <ThemeSwitcher />
+          <div className={isDashboardPage ? "order-1 sm:order-2" : ""}><ThemeSwitcher /></div>
         </div>
       </div>
     </header>
