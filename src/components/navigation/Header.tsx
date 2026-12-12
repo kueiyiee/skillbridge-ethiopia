@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/src/app/providers/AuthContext';
+import { BrandLogo } from '../shared/BrandLogo';
 import { employerNavigationGroups } from '@/src/features/employers/models/employer-navigation';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { jobSeekerAccountNavigation, jobSeekerWorkspaceNavigation } from './jobSeekerNavigation';
@@ -267,7 +268,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         ref={menuButtonRef}
         type="button"
         onClick={() => setIsMenuOpen((open) => !open)}
-        className="public-nav-trigger 2xl:hidden"
+        className="public-nav-trigger"
         aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
         aria-expanded={isMenuOpen}
         aria-controls="public-navigation-panel"
@@ -311,8 +312,18 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
 
   return (
     <header className="public-header sticky top-0 z-40 border-b">
-      <div className="mx-auto flex min-h-14 w-full max-w-screen-2xl items-center justify-between gap-2 px-3 py-2 sm:min-h-16 sm:gap-3 sm:px-6 sm:py-0 xl:gap-6 xl:px-8">
-        <div className="flex min-w-0 flex-1 items-center">
+      <div className="mx-auto flex min-h-14 w-full max-w-screen-2xl items-center justify-between gap-3 px-3 py-2 sm:min-h-16 sm:px-6 sm:py-0 xl:px-8">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {!isDashboardPage && (
+            <button
+              type="button"
+              onClick={() => handleNavigate('landing')}
+              className="flex min-w-0 shrink-0 items-center rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus"
+              aria-label="SKILLBRIDGE ET home"
+            >
+              <BrandLogo size="md" showSubtitle={false} />
+            </button>
+          )}
           {isDashboardPage && role === 'EMPLOYER' && (
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl sm:h-10 sm:w-10 border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-label="Company logo">
               {employerProfile?.logoUrl
@@ -330,7 +341,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         </div>
 
         {!isDashboardPage && (
-          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 2xl:flex" aria-label="Primary navigation">
+          <nav className="hidden" aria-label="Primary navigation">
             {publicNavigation.map(({ page, label }) => {
               const active = isPublicPage && currentPage === page;
               return (
