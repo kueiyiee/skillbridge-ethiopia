@@ -143,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
   }, [isDashboardPage, isMenuOpen, isMobileDashboardMenu]);
 
   useEffect(() => {
-    if (isMenuOpen && isDashboardPage) {
+    if (isMenuOpen) {
       requestAnimationFrame(() => {
         const firstVisibleControl = Array.from(menuPanelRef.current?.querySelectorAll<HTMLElement>('button') || [])
           .find((element) => element.getClientRects().length > 0);
