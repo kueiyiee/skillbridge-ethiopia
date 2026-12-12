@@ -199,6 +199,26 @@ export async function uploadEmployerVerificationDocument(actor: AuthActor, paylo
   }
 }
 
+export async function readEmployerVerificationDocument(actor: AuthActor, documentId: string) {
+  const result = await db.query<StoredVerificationDocument & { storageKey: string }>(
+    `SELECT d.id, d."employerId", d."verificationRecordId", d.category, d."originalFilename",
+      d."storageKey", d."contentType", d."sizeBytes", d.status, d."reviewNotes", d."submittedAt", d."reviewedAt"
+     FROM employer_verification_documents d
+     JOIN employer_profiles e ON e.id = d."employerId"
+     JOIN employer_verification_records v ON v.id = d."verificationRecordId"
+     WHERE e."userId" = $1 AND d.id = $2 AND d."archivedAt" IS NULL
+       AND e."archivedAt" IS NULL AND v."archivedAt" IS NULL
+       AND v.id = (
+         SELECT latest.id FROM employer_verification_records latest
+         WHERE latest."employerId" = e.id AND latest."archivedAt" IS NULL
+         ORDER BY latest."createdAt" DESC, latest.id DESC LIMIT 1
+       )
+     LIMIT 1`,
+    [actor.userId, documentId],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function listEmployerVerificationDocuments(actor: AuthActor): Promise<StoredVerificationDocument[]> {
   const result = await db.query<StoredVerificationDocument>(
     `SELECT d.id, d."employerId", d."verificationRecordId", d.category, d."originalFilename",
