@@ -751,8 +751,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     <div className="dashboard-shell dashboard-shell-admin min-h-screen text-slate-950 dark:text-slate-100">
       <header className="sb-glass sticky top-0 z-30 border-b border-white/60 bg-white/75 shadow-sm shadow-slate-950/[0.03] backdrop-blur-xl dark:border-slate-700/60 dark:bg-[#0b1727]/75">
         <div className="mx-auto flex min-h-[68px] max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button ref={mobileMenuTriggerRef} type="button" onClick={() => setMobileMenuOpen(true)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white/70 text-slate-700 shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800 md:hidden" aria-label="Open admin navigation" aria-expanded={mobileMenuOpen} aria-controls="admin-mobile-navigation"><Menu className="h-5 w-5" aria-hidden="true" /></button>
+            <div className="md:hidden"><ThemeSwitcher /></div>
             <div className="hidden h-8 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
             <div className="hidden min-w-0 sm:block">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Governance <span className="px-1 text-slate-300 dark:text-slate-600">/</span> Administration</p>
@@ -762,7 +763,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <DashboardNotificationCenter role="ADMIN" onOpen={() => setSearchParams({ section: 'audit' })} />
-            <ThemeSwitcher />
+            <div className="hidden md:block"><ThemeSwitcher /></div>
           </div>
         </div>
       </header>
